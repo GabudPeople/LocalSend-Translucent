@@ -54,6 +54,7 @@ enum class BackdropBackend {
 };
 
 enum WindowCompositionAttrib {
+  kWcaForceActiveWindowAppearance = 15,
   kWcaAccentPolicy = 19,
 };
 
@@ -199,6 +200,24 @@ void SetAccentPolicy(HWND hwnd, DWORD state, DWORD gradient_color) {
   data.attrib = kWcaAccentPolicy;
   data.pv_data = &accent;
   data.cb_data = sizeof(accent);
+  set_attr(hwnd, &data);
+}
+
+void SetForceActiveWindowAppearance(HWND hwnd, bool enable) {
+  HMODULE user32 = ::GetModuleHandleW(L"user32.dll");
+  if (!user32) {
+    return;
+  }
+  auto set_attr = reinterpret_cast<SetWindowCompositionAttributeFn>(
+      ::GetProcAddress(user32, "SetWindowCompositionAttribute"));
+  if (!set_attr) {
+    return;
+  }
+  BOOL value = enable ? TRUE : FALSE;
+  WindowCompositionAttribData data{};
+  data.attrib = kWcaForceActiveWindowAppearance;
+  data.pv_data = &value;
+  data.cb_data = sizeof(value);
   set_attr(hwnd, &data);
 }
 
@@ -374,6 +393,7 @@ bool LiquidGlassBackdrop::Apply(HWND hwnd, bool enabled, bool dark) {
 
   switch (backend) {
     case BackdropBackend::kHostBackdrop:
+      SetForceActiveWindowAppearance(hwnd, false);
       if (impl_->target || impl_->AttachHostBackdrop(hwnd)) {
         translucent_attached = true;
       } else {
@@ -384,12 +404,14 @@ bool LiquidGlassBackdrop::Apply(HWND hwnd, bool enabled, bool dark) {
       break;
     case BackdropBackend::kAccentBlur:
       impl_->ReleaseHostBackdrop(hwnd);
+      SetForceActiveWindowAppearance(hwnd, false);
       ApplyAccentBlur(hwnd, impl_->build_number, kAccentEnableAcrylicBlurBehind,
                       kObsidianAccentColor);
       translucent_attached = true;
       break;
     case BackdropBackend::kBlurBehind:
       impl_->ReleaseHostBackdrop(hwnd);
+      SetForceActiveWindowAppearance(hwnd, false);
       ApplyAccentBlur(hwnd, impl_->build_number, kAccentEnableBlurBehind, 0);
       translucent_attached = true;
       break;
@@ -397,8 +419,11 @@ bool LiquidGlassBackdrop::Apply(HWND hwnd, bool enabled, bool dark) {
       impl_->ReleaseHostBackdrop(hwnd);
       EnableDwmBlurBehind(hwnd, false);
       if (impl_->build_number >= 22621) {
+        ExtendFrameFull(hwnd);
         SetSystemBackdropType(hwnd, impl_->build_number, 3);
+        SetForceActiveWindowAppearance(hwnd, true);
       } else {
+        SetForceActiveWindowAppearance(hwnd, false);
         ApplyAccentBlur(hwnd, impl_->build_number,
                         kAccentEnableAcrylicBlurBehind, kObsidianAccentColor);
       }
@@ -407,13 +432,17 @@ bool LiquidGlassBackdrop::Apply(HWND hwnd, bool enabled, bool dark) {
     case BackdropBackend::kMica:
       impl_->ReleaseHostBackdrop(hwnd);
       EnableDwmBlurBehind(hwnd, false);
+      ExtendFrameFull(hwnd);
       SetSystemBackdropType(hwnd, impl_->build_number, 2);
+      SetForceActiveWindowAppearance(hwnd, true);
       translucent_attached = true;
       break;
     case BackdropBackend::kMicaAlt:
       impl_->ReleaseHostBackdrop(hwnd);
       EnableDwmBlurBehind(hwnd, false);
+      ExtendFrameFull(hwnd);
       SetSystemBackdropType(hwnd, impl_->build_number, 4);
+      SetForceActiveWindowAppearance(hwnd, true);
       translucent_attached = true;
       break;
     case BackdropBackend::kOpaque:
@@ -447,6 +476,7 @@ void LiquidGlassBackdrop::Clear(HWND hwnd) {
   }
   impl_->ReleaseHostBackdrop(hwnd);
   if (hwnd) {
+    SetForceActiveWindowAppearance(hwnd, false);
     EnableDwmBlurBehind(hwnd, false);
     SetSystemBackdropType(hwnd, impl_->build_number, 0);
     SetAccentPolicy(hwnd, kAccentDisabled, 0);
