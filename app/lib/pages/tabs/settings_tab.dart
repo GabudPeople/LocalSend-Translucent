@@ -17,6 +17,7 @@ import 'package:localsend_app/util/alias_generator.dart';
 import 'package:localsend_app/util/device_type_ext.dart';
 import 'package:localsend_app/util/i18n.dart';
 import 'package:localsend_app/util/native/device_info_helper.dart';
+import 'package:localsend_app/util/native/liquid_glass_platform.dart';
 import 'package:localsend_app/util/native/macos_channel.dart';
 import 'package:localsend_app/util/native/pick_directory_path.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
@@ -85,6 +86,13 @@ class SettingsTab extends StatelessWidget {
                     onChanged: (colorMode) => vm.onChangeColorMode(context, colorMode),
                   ),
                 ),
+                if (vm.settings.colorMode == ColorMode.liquidGlass)
+                  _GlassBlurEntry(
+                    value: vm.settings.glassBlur,
+                    onChanged: (blur) async {
+                      await ref.notifier(settingsProvider).setGlassBlur(blur);
+                    },
+                  ),
                 _ButtonEntry(
                   label: t.settingsTab.general.language,
                   buttonLabel: vm.settings.locale?.getLocaleName() ?? t.settingsTab.general.languageOptions.system,
@@ -845,6 +853,107 @@ class _ButtonEntry extends StatelessWidget {
                 child: button,
               ),
             ),
+    );
+  }
+}
+
+class _GlassBlurEntry extends StatefulWidget {
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  const _GlassBlurEntry({
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  State<_GlassBlurEntry> createState() => _GlassBlurEntryState();
+}
+
+class _GlassBlurEntryState extends State<_GlassBlurEntry> {
+  double? _dragValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = context.liquidGlass;
+    final theme = Theme.of(context);
+    final borderRadius = theme.inputDecorationTheme.borderRadius;
+    final shownValue = (_dragValue ?? widget.value).clamp(0.0, 32.0);
+    final nativeFixed = LiquidGlassPlatform.nativeBackdropActive;
+
+    final slider = SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        activeTrackColor: glass?.accent ?? theme.colorScheme.primary,
+        inactiveTrackColor: glass?.strokeStrong ?? theme.colorScheme.outlineVariant,
+        thumbColor: glass?.accent ?? theme.colorScheme.primary,
+        overlayColor: (glass?.accent ?? theme.colorScheme.primary).withValues(alpha: 0.16),
+        trackHeight: 4,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+      ),
+      child: Slider(
+        value: shownValue,
+        min: 0,
+        max: 32,
+        divisions: 32,
+        onChanged: nativeFixed
+            ? null
+            : (v) {
+                setState(() => _dragValue = v);
+                widget.onChanged(v);
+              },
+        onChangeEnd: nativeFixed
+            ? null
+            : (v) {
+                setState(() => _dragValue = null);
+                widget.onChanged(v);
+              },
+      ),
+    );
+
+    final control = DecoratedBox(
+      decoration: BoxDecoration(
+        color: glass?.control ?? theme.inputDecorationTheme.fillColor,
+        borderRadius: borderRadius,
+        border: glass != null ? Border.all(color: glass.stroke, width: 1) : null,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          children: [
+            Expanded(child: slider),
+            SizedBox(
+              width: 28,
+              child: Text(
+                '${shownValue.round()}px',
+                textAlign: TextAlign.right,
+                style: theme.textTheme.labelSmall?.copyWith(color: glass?.ink2 ?? theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return _SettingsEntry(
+      label: 'Glass Blur',
+      description: nativeFixed ? 'OS backdrop blur is fixed on this window' : 'Adjust blur strength for in-app glass surfaces',
+      child: SizedBox(
+        height: 50,
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: glass == null
+              ? control
+              : GlassHighlightOverlay(
+                  rimInset: glass.rimInsetElement,
+                  showSheen: false,
+                  showTopRim: true,
+                  showBottomRim: true,
+                  child: control,
+                ),
+        ),
+      ),
     );
   }
 }

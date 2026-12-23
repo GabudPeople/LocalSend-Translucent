@@ -11,10 +11,17 @@ import 'package:yaru/yaru.dart' as yaru;
 
 final _borderRadius = BorderRadius.circular(5);
 
-ThemeData getTheme(ColorMode colorMode, Color customColor, Brightness brightness, DynamicColors? dynamicColors, {required bool isTv}) {
+ThemeData getTheme(
+  ColorMode colorMode,
+  Color customColor,
+  Brightness brightness,
+  DynamicColors? dynamicColors, {
+  required bool isTv,
+  double glassBlur = 18.0,
+}) {
   final theme = switch (colorMode) {
     ColorMode.yaru => _getYaruTheme(brightness),
-    ColorMode.liquidGlass => _getLiquidGlassTheme(brightness),
+    ColorMode.liquidGlass => _getLiquidGlassTheme(brightness, glassBlur: glassBlur),
     _ => _getLocalSendTheme(colorMode, customColor, brightness, dynamicColors),
   };
   return isTv ? _withFocusRing(theme) : theme;
@@ -91,9 +98,10 @@ ThemeData _getLocalSendTheme(ColorMode colorMode, Color customColor, Brightness 
   );
 }
 
-ThemeData _getLiquidGlassTheme(Brightness brightness) {
+ThemeData _getLiquidGlassTheme(Brightness brightness, {double glassBlur = 18.0}) {
   final isDark = brightness == Brightness.dark;
-  final tokens = isDark ? LiquidGlassTokens.dark() : LiquidGlassTokens.light();
+  final sigma = glassBlur.clamp(0.0, 32.0);
+  final tokens = isDark ? LiquidGlassTokens.dark(blurSigma: sigma) : LiquidGlassTokens.light(blurSigma: sigma);
   final elementRadius = tokens.elementBorderRadius;
   final cardRadius = tokens.cardBorderRadius;
 

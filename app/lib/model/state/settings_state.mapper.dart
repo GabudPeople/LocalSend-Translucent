@@ -45,6 +45,11 @@ class SettingsStateMapper extends ClassMapperBase<SettingsState> {
     'customColor',
     _$customColor,
   );
+  static double _$glassBlur(SettingsState v) => v.glassBlur;
+  static const Field<SettingsState, double> _f$glassBlur = Field(
+    'glassBlur',
+    _$glassBlur,
+  );
   static AppLocale? _$locale(SettingsState v) => v.locale;
   static const Field<SettingsState, AppLocale> _f$locale = Field(
     'locale',
@@ -182,6 +187,7 @@ class SettingsStateMapper extends ClassMapperBase<SettingsState> {
     #theme: _f$theme,
     #colorMode: _f$colorMode,
     #customColor: _f$customColor,
+    #glassBlur: _f$glassBlur,
     #locale: _f$locale,
     #port: _f$port,
     #networkWhitelist: _f$networkWhitelist,
@@ -217,6 +223,7 @@ class SettingsStateMapper extends ClassMapperBase<SettingsState> {
       theme: data.dec(_f$theme),
       colorMode: data.dec(_f$colorMode),
       customColor: data.dec(_f$customColor),
+      glassBlur: data.dec(_f$glassBlur),
       locale: data.dec(_f$locale),
       port: data.dec(_f$port),
       networkWhitelist: data.dec(_f$networkWhitelist),
@@ -318,6 +325,7 @@ abstract class SettingsStateCopyWith<$R, $In extends SettingsState, $Out>
     ThemeMode? theme,
     ColorMode? colorMode,
     Color? customColor,
+    double? glassBlur,
     AppLocale? locale,
     int? port,
     List<String>? networkWhitelist,
@@ -381,6 +389,7 @@ class _SettingsStateCopyWithImpl<$R, $Out>
     ThemeMode? theme,
     ColorMode? colorMode,
     Color? customColor,
+    double? glassBlur,
     Object? locale = $none,
     int? port,
     Object? networkWhitelist = $none,
@@ -414,6 +423,7 @@ class _SettingsStateCopyWithImpl<$R, $Out>
       if (theme != null) #theme: theme,
       if (colorMode != null) #colorMode: colorMode,
       if (customColor != null) #customColor: customColor,
+      if (glassBlur != null) #glassBlur: glassBlur,
       if (locale != $none) #locale: locale,
       if (port != null) #port: port,
       if (networkWhitelist != $none) #networkWhitelist: networkWhitelist,
@@ -453,6 +463,7 @@ class _SettingsStateCopyWithImpl<$R, $Out>
     theme: data.get(#theme, or: $value.theme),
     colorMode: data.get(#colorMode, or: $value.colorMode),
     customColor: data.get(#customColor, or: $value.customColor),
+    glassBlur: data.get(#glassBlur, or: $value.glassBlur),
     locale: data.get(#locale, or: $value.locale),
     port: data.get(#port, or: $value.port),
     networkWhitelist: data.get(#networkWhitelist, or: $value.networkWhitelist),

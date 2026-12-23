@@ -93,73 +93,75 @@ class LiquidGlassTokens extends ThemeExtension<LiquidGlassTokens> {
   });
 
   /// Clear neutral obsidian glass (Argus `dark` palette).
-  factory LiquidGlassTokens.dark() => const LiquidGlassTokens(
+  factory LiquidGlassTokens.dark({double blurSigma = 18.0}) => LiquidGlassTokens(
     isDark: true,
-    accent: Color(0xFF4CC2FF),
-    onAccent: Color(0xFF00213B),
-    ink: Color(0xFFF1F2F6),
-    ink2: Color(0xFFB4B8C6),
-    ink3: Color(0xFF7B7F90),
-    windowBg: Color(0xFF101012),
-    glassTint: Color(0x3D060608), // rgb(6 6 8 / 0.24)
-    glassLayer: Color(0x3D0C0D10), // rgb(12 13 16 / 0.24)
-    glassChart: Color(0x3808090C), // rgb(8 9 12 / 0.22)
-    layerStrong: Color(0x701A1B20), // rgb(26 27 32 / 0.44)
-    glassSheenTop: Color(0x06FFFFFF), // rgb(255 255 255 / 0.025)
-    glassSheenBottom: Color(0x0A000000), // rgb(0 0 0 / 0.04)
-    glassRimTop: Color(0x1AFFFFFF), // rgb(255 255 255 / 0.10)
-    glassRimBottom: Color(0x0FFFFFFF), // rgb(255 255 255 / 0.06)
-    hover: Color(0x0DFFFFFF), // rgb(255 255 255 / 0.05)
-    hoverStrong: Color(0x17FFFFFF), // rgb(255 255 255 / 0.09)
-    press: Color(0x08FFFFFF), // rgb(255 255 255 / 0.03)
-    stroke: Color(0x13FFFFFF), // rgb(255 255 255 / 0.075)
-    strokeStrong: Color(0x24FFFFFF), // rgb(255 255 255 / 0.14)
-    control: Color(0x0BFFFFFF), // rgb(255 255 255 / 0.045)
-    controlHover: Color(0x16FFFFFF), // rgb(255 255 255 / 0.085)
-    controlChecked: Color(0x21FFFFFF), // rgb(255 255 255 / 0.13)
-    flyout: Color(0xE6121316), // rgb(18 19 22 / 0.90)
-    tip: Color(0xF0141519), // rgb(20 21 25 / 0.94)
-    monitorFloor: Color(0xFF141518),
-    scrim: Color(0x75000000), // rgb(0 0 0 / 0.46)
-    danger: Color(0xFFFF6A5C),
-    onDanger: Color(0xFF2A0400),
-    scrollThumb: Color(0x38FFFFFF), // rgb(255 255 255 / 0.22)
-    scrollThumbHover: Color(0x5CFFFFFF), // rgb(255 255 255 / 0.36)
+    accent: const Color(0xFF4CC2FF),
+    onAccent: const Color(0xFF00213B),
+    ink: const Color(0xFFF1F2F6),
+    ink2: const Color(0xFFB4B8C6),
+    ink3: const Color(0xFF7B7F90),
+    windowBg: const Color(0xFF101012),
+    glassTint: const Color(0x3D060608), // rgb(6 6 8 / 0.24)
+    glassLayer: const Color(0x3D0C0D10), // rgb(12 13 16 / 0.24)
+    glassChart: const Color(0x3808090C), // rgb(8 9 12 / 0.22)
+    layerStrong: const Color(0x701A1B20), // rgb(26 27 32 / 0.44)
+    glassSheenTop: const Color(0x06FFFFFF), // rgb(255 255 255 / 0.025)
+    glassSheenBottom: const Color(0x0A000000), // rgb(0 0 0 / 0.04)
+    glassRimTop: const Color(0x1AFFFFFF), // rgb(255 255 255 / 0.10)
+    glassRimBottom: const Color(0x0FFFFFFF), // rgb(255 255 255 / 0.06)
+    hover: const Color(0x0DFFFFFF), // rgb(255 255 255 / 0.05)
+    hoverStrong: const Color(0x17FFFFFF), // rgb(255 255 255 / 0.09)
+    press: const Color(0x08FFFFFF), // rgb(255 255 255 / 0.03)
+    stroke: const Color(0x13FFFFFF), // rgb(255 255 255 / 0.075)
+    strokeStrong: const Color(0x24FFFFFF), // rgb(255 255 255 / 0.14)
+    control: const Color(0x0BFFFFFF), // rgb(255 255 255 / 0.045)
+    controlHover: const Color(0x16FFFFFF), // rgb(255 255 255 / 0.085)
+    controlChecked: const Color(0x21FFFFFF), // rgb(255 255 255 / 0.13)
+    flyout: const Color(0xE6121316), // rgb(18 19 22 / 0.90)
+    tip: const Color(0xF0141519), // rgb(20 21 25 / 0.94)
+    monitorFloor: const Color(0xFF141518),
+    scrim: const Color(0x75000000), // rgb(0 0 0 / 0.46)
+    danger: const Color(0xFFFF6A5C),
+    onDanger: const Color(0xFF2A0400),
+    scrollThumb: const Color(0x38FFFFFF), // rgb(255 255 255 / 0.22)
+    scrollThumbHover: const Color(0x5CFFFFFF), // rgb(255 255 255 / 0.36)
+    blurSigma: blurSigma,
   );
 
   /// Clear frosted daylight glass (Argus `light` palette).
-  factory LiquidGlassTokens.light() => const LiquidGlassTokens(
+  factory LiquidGlassTokens.light({double blurSigma = 18.0}) => LiquidGlassTokens(
     isDark: false,
-    accent: Color(0xFF0067C0),
-    onAccent: Color(0xFFFFFFFF),
-    ink: Color(0xFF1B1C22),
-    ink2: Color(0xFF5B5F6D),
-    ink3: Color(0xFF8E92A0),
-    windowBg: Color(0xFFF3F3F3),
-    glassTint: Color(0x29F0F2F8), // rgb(240 242 248 / 0.16)
-    glassLayer: Color(0x47FFFFFF), // rgb(255 255 255 / 0.28)
-    glassChart: Color(0x57FFFFFF), // rgb(255 255 255 / 0.34)
-    layerStrong: Color(0x80FFFFFF), // rgb(255 255 255 / 0.50)
-    glassSheenTop: Color(0x38FFFFFF), // rgb(255 255 255 / 0.22)
-    glassSheenBottom: Color(0x0AFFFFFF), // rgb(255 255 255 / 0.04)
-    glassRimTop: Color(0x99FFFFFF), // rgb(255 255 255 / 0.60)
-    glassRimBottom: Color(0x1A000000), // rgb(0 0 0 / 0.10)
-    hover: Color(0x0A000000), // rgb(0 0 0 / 0.04)
-    hoverStrong: Color(0x12000000), // rgb(0 0 0 / 0.07)
-    press: Color(0x13000000), // rgb(0 0 0 / 0.075)
-    stroke: Color(0x17000000), // rgb(0 0 0 / 0.09)
-    strokeStrong: Color(0x29000000), // rgb(0 0 0 / 0.16)
-    control: Color(0x70FFFFFF), // rgb(255 255 255 / 0.44)
-    controlHover: Color(0x9EFFFFFF), // rgb(255 255 255 / 0.62)
-    controlChecked: Color(0xC7FFFFFF), // rgb(255 255 255 / 0.78)
-    flyout: Color(0xE6F8F9FC), // rgb(248 249 252 / 0.90)
-    tip: Color(0xF0FCFCFE), // rgb(252 252 254 / 0.94)
-    monitorFloor: Color(0xFFECECEF),
-    scrim: Color(0x42000000), // rgb(0 0 0 / 0.26)
-    danger: Color(0xFFC42B1C),
-    onDanger: Color(0xFFFFFFFF),
-    scrollThumb: Color(0x38000000), // rgb(0 0 0 / 0.22)
-    scrollThumbHover: Color(0x61000000), // rgb(0 0 0 / 0.38)
+    accent: const Color(0xFF0067C0),
+    onAccent: const Color(0xFFFFFFFF),
+    ink: const Color(0xFF1B1C22),
+    ink2: const Color(0xFF5B5F6D),
+    ink3: const Color(0xFF8E92A0),
+    windowBg: const Color(0xFFF3F3F3),
+    glassTint: const Color(0x29F0F2F8), // rgb(240 242 248 / 0.16)
+    glassLayer: const Color(0x47FFFFFF), // rgb(255 255 255 / 0.28)
+    glassChart: const Color(0x57FFFFFF), // rgb(255 255 255 / 0.34)
+    layerStrong: const Color(0x80FFFFFF), // rgb(255 255 255 / 0.50)
+    glassSheenTop: const Color(0x38FFFFFF), // rgb(255 255 255 / 0.22)
+    glassSheenBottom: const Color(0x0AFFFFFF), // rgb(255 255 255 / 0.04)
+    glassRimTop: const Color(0x99FFFFFF), // rgb(255 255 255 / 0.60)
+    glassRimBottom: const Color(0x1A000000), // rgb(0 0 0 / 0.10)
+    hover: const Color(0x0A000000), // rgb(0 0 0 / 0.04)
+    hoverStrong: const Color(0x12000000), // rgb(0 0 0 / 0.07)
+    press: const Color(0x13000000), // rgb(0 0 0 / 0.075)
+    stroke: const Color(0x17000000), // rgb(0 0 0 / 0.09)
+    strokeStrong: const Color(0x29000000), // rgb(0 0 0 / 0.16)
+    control: const Color(0x70FFFFFF), // rgb(255 255 255 / 0.44)
+    controlHover: const Color(0x9EFFFFFF), // rgb(255 255 255 / 0.62)
+    controlChecked: const Color(0xC7FFFFFF), // rgb(255 255 255 / 0.78)
+    flyout: const Color(0xE6F8F9FC), // rgb(248 249 252 / 0.90)
+    tip: const Color(0xF0FCFCFE), // rgb(252 252 254 / 0.94)
+    monitorFloor: const Color(0xFFECECEF),
+    scrim: const Color(0x42000000), // rgb(0 0 0 / 0.26)
+    danger: const Color(0xFFC42B1C),
+    onDanger: const Color(0xFFFFFFFF),
+    scrollThumb: const Color(0x38000000), // rgb(0 0 0 / 0.22)
+    scrollThumbHover: const Color(0x61000000), // rgb(0 0 0 / 0.38)
+    blurSigma: blurSigma,
   );
 
   BorderRadius get cardBorderRadius => BorderRadius.circular(cardRadius);

@@ -53,6 +53,7 @@ class SettingsService extends PureNotifier<SettingsState> {
     theme: _persistence.getTheme(),
     colorMode: _persistence.getColorMode(),
     customColor: _persistence.getCustomColor(),
+    glassBlur: _persistence.getGlassBlur(),
     locale: _persistence.getLocale(),
     port: _persistence.getPort(),
     networkWhitelist: _persistence.getNetworkWhitelist(),
@@ -106,6 +107,14 @@ class SettingsService extends PureNotifier<SettingsState> {
     await _persistence.setCustomColor(color);
     state = state.copyWith(
       customColor: color,
+    );
+  }
+
+  Future<void> setGlassBlur(double blur) async {
+    final clamped = blur.clamp(0.0, 32.0);
+    await _persistence.setGlassBlur(clamped);
+    state = state.copyWith(
+      glassBlur: clamped,
     );
   }
 

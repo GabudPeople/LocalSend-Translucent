@@ -46,9 +46,13 @@ void main() {
       expect((darkGlass.cardTheme.shape as RoundedRectangleBorder).borderRadius, BorderRadius.circular(12));
       expect((darkGlass.dialogTheme.shape as RoundedRectangleBorder).borderRadius, BorderRadius.circular(12));
 
-      final lightGlass = getTheme(ColorMode.liquidGlass, Colors.teal, Brightness.light, null, isTv: true);
+      final lightGlass = getTheme(ColorMode.liquidGlass, Colors.teal, Brightness.light, null, isTv: true, glassBlur: 6.0);
       expect(lightGlass.extension<LiquidGlassTokens>()?.isDark, isFalse);
+      expect(lightGlass.extension<LiquidGlassTokens>()?.blurSigma, 6.0);
       expect(lightGlass.elevatedButtonTheme.style?.side?.resolve({WidgetState.focused}), isNotNull);
+
+      final clampedGlass = getTheme(ColorMode.liquidGlass, Colors.teal, Brightness.dark, null, isTv: false, glassBlur: 99.0);
+      expect(clampedGlass.extension<LiquidGlassTokens>()?.blurSigma, 32.0);
 
       for (final mode in [ColorMode.localsend, ColorMode.oled, ColorMode.yaru]) {
         final classic = getTheme(mode, Colors.teal, Brightness.dark, null, isTv: false);

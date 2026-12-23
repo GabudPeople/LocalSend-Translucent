@@ -72,6 +72,7 @@ const _aliasKey = 'ls_alias';
 const _themeKey = 'ls_theme'; // now called brightness
 const _colorKey = 'ls_color';
 const _customColorKey = 'ls_custom_color'; // RRGGBB hex, used by ColorMode.custom
+const _glassBlurKey = 'ls_glass_blur';
 const _localeKey = 'ls_locale';
 const _portKey = 'ls_port';
 const _networkWhitelistKey = 'ls_network_whitelist';
@@ -322,6 +323,18 @@ class PersistenceService {
 
   Future<void> setCustomColor(Color color) async {
     await _prefs.setString(_customColorKey, color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2));
+  }
+
+  double getGlassBlur() {
+    final value = _prefs.getDouble(_glassBlurKey);
+    if (value == null || !value.isFinite) {
+      return 18.0;
+    }
+    return value.clamp(0.0, 32.0);
+  }
+
+  Future<void> setGlassBlur(double blur) async {
+    await _prefs.setDouble(_glassBlurKey, blur.clamp(0.0, 32.0));
   }
 
   AppLocale? getLocale() {

@@ -55,8 +55,8 @@ class LocalSendApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ref = context.ref;
-    final (themeMode, colorMode, customColor) = ref.watch(
-      settingsProvider.select((settings) => (settings.theme, settings.colorMode, settings.customColor)),
+    final (themeMode, colorMode, customColor, glassBlur) = ref.watch(
+      settingsProvider.select((settings) => (settings.theme, settings.colorMode, settings.customColor, settings.glassBlur)),
     );
     final dynamicColors = ref.watch(dynamicColorsProvider);
     final isTv = ref.watch(tvProvider);
@@ -93,8 +93,8 @@ class LocalSendApp extends StatelessWidget {
               supportedLocales: AppLocaleUtils.supportedLocales,
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
               debugShowCheckedModeBanner: false,
-              theme: getTheme(colorMode, customColor, Brightness.light, dynamicColors, isTv: isTv),
-              darkTheme: getTheme(colorMode, customColor, Brightness.dark, dynamicColors, isTv: isTv),
+              theme: getTheme(colorMode, customColor, Brightness.light, dynamicColors, isTv: isTv, glassBlur: glassBlur),
+              darkTheme: getTheme(colorMode, customColor, Brightness.dark, dynamicColors, isTv: isTv, glassBlur: glassBlur),
               themeMode: colorMode == ColorMode.oled ? ThemeMode.dark : themeMode,
               builder: (context, child) => LiquidGlassBackdropHost(
                 child: WindowBrightnessWatcher(
