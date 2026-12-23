@@ -32,7 +32,7 @@ class CustomDropdownButton<T> extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       underline: Container(),
       borderRadius: borderRadius,
-      dropdownColor: glass?.flyout,
+      dropdownColor: glass?.flyoutSolid,
       items: items,
       onChanged: onChanged == null
           ? null

@@ -18,7 +18,7 @@ class CustomBottomSheet extends StatelessWidget {
     return RouterinoBottomSheet(
       title: title,
       description: description,
-      backgroundColor: glass?.flyout ?? Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: glass?.flyoutSolid ?? Theme.of(context).scaffoldBackgroundColor,
       borderRadius: glass?.cardRadius ?? 20,
       child: child,
     );

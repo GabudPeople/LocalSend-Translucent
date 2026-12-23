@@ -166,7 +166,7 @@ ThemeData _getLiquidGlassTheme(Brightness brightness) {
     visualDensity: VisualDensity.standard,
     fontFamily: fontFamily,
     scaffoldBackgroundColor: Colors.transparent,
-    canvasColor: tokens.flyout,
+    canvasColor: tokens.flyoutSolid,
     cardColor: tokens.glassLayer,
     dividerColor: tokens.stroke,
     hoverColor: tokens.hover,
@@ -188,7 +188,7 @@ ThemeData _getLiquidGlassTheme(Brightness brightness) {
       clipBehavior: Clip.antiAlias,
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: tokens.flyout,
+      backgroundColor: tokens.flyoutSolid,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
       elevation: 0,
@@ -207,7 +207,7 @@ ThemeData _getLiquidGlassTheme(Brightness brightness) {
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: tokens.flyout,
+      color: tokens.flyoutSolid,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
       elevation: 0,
@@ -215,8 +215,8 @@ ThemeData _getLiquidGlassTheme(Brightness brightness) {
       textStyle: TextStyle(color: tokens.ink, fontSize: 13, fontFamily: fontFamily),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: tokens.flyout,
-      modalBackgroundColor: tokens.flyout,
+      backgroundColor: tokens.flyoutSolid,
+      modalBackgroundColor: tokens.flyoutSolid,
       modalBarrierColor: tokens.scrim,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -226,7 +226,7 @@ ThemeData _getLiquidGlassTheme(Brightness brightness) {
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: tokens.flyout,
+      backgroundColor: tokens.flyoutSolid,
       contentTextStyle: TextStyle(color: tokens.ink, fontFamily: fontFamily),
       elevation: 0,
       behavior: SnackBarBehavior.floating,

@@ -165,6 +165,10 @@ class LiquidGlassTokens extends ThemeExtension<LiquidGlassTokens> {
   BorderRadius get cardBorderRadius => BorderRadius.circular(cardRadius);
   BorderRadius get elementBorderRadius => BorderRadius.circular(elementRadius);
 
+  /// Opaque flyout surface matching Argus `widgets::solid(p.flyout)` so
+  /// dialogs, menus, sheets, and snackbars stay crisp over live backdrops.
+  Color get flyoutSolid => flyout.withValues(alpha: 1.0);
+
   @override
   LiquidGlassTokens copyWith({
     bool? isDark,
@@ -581,7 +585,7 @@ class GlassSurface extends StatelessWidget {
     }
 
     final effectiveRadius = borderRadius ?? tokens.cardBorderRadius;
-    final sigma = blurSigma ?? tokens.blurSigma;
+    final sigma = blurSigma ?? (LiquidGlassPlatform.nativeBackdropActive ? 0.0 : tokens.blurSigma);
     final effectiveColor = color ?? tokens.glassLayer;
     final effectiveBorder = border ?? Border.all(color: borderColor ?? tokens.stroke, width: 1);
 
@@ -671,7 +675,7 @@ class GlassCard extends StatelessWidget {
       child: ClipRRect(
         borderRadius: effectiveRadius,
         child: _maybeBlur(
-          enabled: blur,
+          enabled: blur && !LiquidGlassPlatform.nativeBackdropActive,
           sigma: tokens.blurSigma,
           child: Material(
             color: effectiveColor,

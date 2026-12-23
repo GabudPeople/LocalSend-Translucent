@@ -177,7 +177,11 @@ void EnableDwmBlurBehind(HWND hwnd, bool enable) {
   }
 }
 
-void SetAccentPolicy(HWND hwnd, DWORD state, DWORD gradient_color) {
+void SetAccentPolicy(HWND hwnd, DWORD build_number, DWORD state,
+                     DWORD gradient_color) {
+  if (build_number < 17763) {
+    return;
+  }
   HMODULE user32 = ::GetModuleHandleW(L"user32.dll");
   if (!user32) {
     return;
@@ -203,7 +207,11 @@ void SetAccentPolicy(HWND hwnd, DWORD state, DWORD gradient_color) {
   set_attr(hwnd, &data);
 }
 
-void SetForceActiveWindowAppearance(HWND hwnd, bool enable) {
+void SetForceActiveWindowAppearance(HWND hwnd, DWORD build_number,
+                                    bool enable) {
+  if (build_number < 17763) {
+    return;
+  }
   HMODULE user32 = ::GetModuleHandleW(L"user32.dll");
   if (!user32) {
     return;
@@ -231,18 +239,22 @@ void ApplyAccentBlur(HWND hwnd, DWORD build_number, DWORD state,
   SetSystemBackdropType(hwnd, build_number, 0);
   ExtendFrameFull(hwnd);
   EnableDwmBlurBehind(hwnd, true);
-  SetAccentPolicy(hwnd, state, gradient_color);
+  SetAccentPolicy(hwnd, build_number, state, gradient_color);
 }
 
-bool EnsureDispatcherQueue(
-    winrt::Windows::System::DispatcherQueueController& controller_slot) {
+bool EnsureDispatcherQueue() {
   try {
     if (winrt::Windows::System::DispatcherQueue::GetForCurrentThread()) {
       return true;
     }
   } catch (...) {
   }
-  if (controller_slot) {
+
+  // Keep the controller alive for the thread lifetime so WinRT Compositor
+  // objects remain valid across window recreation (mirrors Argus).
+  thread_local winrt::Windows::System::DispatcherQueueController
+      thread_dispatcher{nullptr};
+  if (thread_dispatcher) {
     return true;
   }
 
@@ -266,16 +278,24 @@ bool EnsureDispatcherQueue(
   if (FAILED(hr) || !raw_controller) {
     return false;
   }
-  controller_slot = winrt::Windows::System::DispatcherQueueController{
+  thread_dispatcher = winrt::Windows::System::DispatcherQueueController{
       raw_controller, winrt::take_ownership_from_abi};
   return true;
+}
+
+bool IsLiquidGlassBackend(BackdropBackend backend) {
+  return backend == BackdropBackend::kHostBackdrop ||
+         backend == BackdropBackend::kAccentBlur ||
+         backend == BackdropBackend::kBlurBehind ||
+         backend == BackdropBackend::kDwmAcrylic;
 }
 
 }  // namespace
 
 struct LiquidGlassBackdrop::Impl {
   DWORD build_number = GetWindowsBuildNumber();
-  winrt::Windows::System::DispatcherQueueController dispatcher{nullptr};
+  bool has_theme_override = false;
+  bool last_dark = true;
   winrt::Windows::UI::Composition::Compositor compositor{nullptr};
   winrt::Windows::UI::Composition::Desktop::DesktopWindowTarget target{nullptr};
   winrt::Windows::UI::Composition::ContainerVisual root{nullptr};
@@ -301,7 +321,7 @@ struct LiquidGlassBackdrop::Impl {
     }
     try {
       SetSystemBackdropType(hwnd, build_number, 0);
-      SetAccentPolicy(hwnd, kAccentDisabled, 0);
+      SetAccentPolicy(hwnd, build_number, kAccentDisabled, 0);
 
       BOOL enable = TRUE;
       if (FAILED(::DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH,
@@ -311,7 +331,7 @@ struct LiquidGlassBackdrop::Impl {
       ExtendFrameFull(hwnd);
       EnableDwmBlurBehind(hwnd, false);
 
-      if (!EnsureDispatcherQueue(dispatcher)) {
+      if (!EnsureDispatcherQueue()) {
         return false;
       }
 
@@ -364,6 +384,9 @@ bool LiquidGlassBackdrop::Apply(HWND hwnd, bool enabled, bool dark) {
     return false;
   }
 
+  impl_->has_theme_override = enabled;
+  impl_->last_dark = dark;
+
   BOOL dark_attr = dark ? TRUE : FALSE;
   ::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_attr,
                           sizeof(dark_attr));
@@ -374,29 +397,33 @@ bool LiquidGlassBackdrop::Apply(HWND hwnd, bool enabled, bool dark) {
                             sizeof(round));
   }
 
-  // Subtle dark graphite rim matching Argus clear smoked obsidian glass.
-  // COLORREF byte order is 0x00BBGGRR.
-  DWORD border_color = DWMWA_COLOR_DEFAULT;
-  if (enabled) {
-    border_color = dark ? 0x00383434 : 0x00D8D4D4;
+  const BackdropBackend backend = ResolveBackend();
+
+  // Match Argus: apply smoked obsidian / light frosted DWM border only on
+  // LiquidGlass backends; restore default border on Mica/MicaAlt/Opaque.
+  if (impl_->build_number >= 22000) {
+    DWORD border_color = DWMWA_COLOR_DEFAULT;
+    if (enabled && IsLiquidGlassBackend(backend)) {
+      // COLORREF byte order is 0x00BBGGRR.
+      border_color = dark ? 0x00383434 : 0x00D8D4D4;
+    }
+    ::DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border_color,
+                            sizeof(border_color));
   }
-  ::DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border_color,
-                          sizeof(border_color));
 
   if (!enabled) {
     Clear(hwnd);
     return false;
   }
 
-  const BackdropBackend backend = ResolveBackend();
   bool translucent_attached = false;
 
   switch (backend) {
     case BackdropBackend::kHostBackdrop:
-      SetForceActiveWindowAppearance(hwnd, false);
+      SetForceActiveWindowAppearance(hwnd, impl_->build_number, false);
       if (impl_->target || impl_->AttachHostBackdrop(hwnd)) {
         translucent_attached = true;
-      } else {
+      } else if (impl_->build_number >= 17763) {
         ApplyAccentBlur(hwnd, impl_->build_number,
                         kAccentEnableAcrylicBlurBehind, kObsidianAccentColor);
         translucent_attached = true;
@@ -404,16 +431,20 @@ bool LiquidGlassBackdrop::Apply(HWND hwnd, bool enabled, bool dark) {
       break;
     case BackdropBackend::kAccentBlur:
       impl_->ReleaseHostBackdrop(hwnd);
-      SetForceActiveWindowAppearance(hwnd, false);
-      ApplyAccentBlur(hwnd, impl_->build_number, kAccentEnableAcrylicBlurBehind,
-                      kObsidianAccentColor);
-      translucent_attached = true;
+      SetForceActiveWindowAppearance(hwnd, impl_->build_number, false);
+      if (impl_->build_number >= 17763) {
+        ApplyAccentBlur(hwnd, impl_->build_number,
+                        kAccentEnableAcrylicBlurBehind, kObsidianAccentColor);
+        translucent_attached = true;
+      }
       break;
     case BackdropBackend::kBlurBehind:
       impl_->ReleaseHostBackdrop(hwnd);
-      SetForceActiveWindowAppearance(hwnd, false);
-      ApplyAccentBlur(hwnd, impl_->build_number, kAccentEnableBlurBehind, 0);
-      translucent_attached = true;
+      SetForceActiveWindowAppearance(hwnd, impl_->build_number, false);
+      if (impl_->build_number >= 17763) {
+        ApplyAccentBlur(hwnd, impl_->build_number, kAccentEnableBlurBehind, 0);
+        translucent_attached = true;
+      }
       break;
     case BackdropBackend::kDwmAcrylic:
       impl_->ReleaseHostBackdrop(hwnd);
@@ -421,29 +452,38 @@ bool LiquidGlassBackdrop::Apply(HWND hwnd, bool enabled, bool dark) {
       if (impl_->build_number >= 22621) {
         ExtendFrameFull(hwnd);
         SetSystemBackdropType(hwnd, impl_->build_number, 3);
-        SetForceActiveWindowAppearance(hwnd, true);
-      } else {
-        SetForceActiveWindowAppearance(hwnd, false);
+        SetForceActiveWindowAppearance(hwnd, impl_->build_number, true);
+        translucent_attached = true;
+      } else if (impl_->build_number >= 17763) {
+        SetForceActiveWindowAppearance(hwnd, impl_->build_number, false);
         ApplyAccentBlur(hwnd, impl_->build_number,
                         kAccentEnableAcrylicBlurBehind, kObsidianAccentColor);
+        translucent_attached = true;
       }
-      translucent_attached = true;
       break;
     case BackdropBackend::kMica:
       impl_->ReleaseHostBackdrop(hwnd);
       EnableDwmBlurBehind(hwnd, false);
-      ExtendFrameFull(hwnd);
-      SetSystemBackdropType(hwnd, impl_->build_number, 2);
-      SetForceActiveWindowAppearance(hwnd, true);
-      translucent_attached = true;
+      if (impl_->build_number >= 22621) {
+        ExtendFrameFull(hwnd);
+        SetSystemBackdropType(hwnd, impl_->build_number, 2);
+        SetForceActiveWindowAppearance(hwnd, impl_->build_number, true);
+        translucent_attached = true;
+      } else {
+        SetForceActiveWindowAppearance(hwnd, impl_->build_number, false);
+      }
       break;
     case BackdropBackend::kMicaAlt:
       impl_->ReleaseHostBackdrop(hwnd);
       EnableDwmBlurBehind(hwnd, false);
-      ExtendFrameFull(hwnd);
-      SetSystemBackdropType(hwnd, impl_->build_number, 4);
-      SetForceActiveWindowAppearance(hwnd, true);
-      translucent_attached = true;
+      if (impl_->build_number >= 22621) {
+        ExtendFrameFull(hwnd);
+        SetSystemBackdropType(hwnd, impl_->build_number, 4);
+        SetForceActiveWindowAppearance(hwnd, impl_->build_number, true);
+        translucent_attached = true;
+      } else {
+        SetForceActiveWindowAppearance(hwnd, impl_->build_number, false);
+      }
       break;
     case BackdropBackend::kOpaque:
       Clear(hwnd);
@@ -457,6 +497,15 @@ bool LiquidGlassBackdrop::Apply(HWND hwnd, bool enabled, bool dark) {
   // in via `LOCALSEND_NATIVE_BACKDROP=1`.
   const std::string opt_in = ReadEnvLower("LOCALSEND_NATIVE_BACKDROP");
   return translucent_attached && (opt_in == "1" || opt_in == "true");
+}
+
+void LiquidGlassBackdrop::ReapplyImmersiveDarkMode(HWND hwnd) {
+  if (!hwnd || !impl_ || !impl_->has_theme_override) {
+    return;
+  }
+  BOOL dark_attr = impl_->last_dark ? TRUE : FALSE;
+  ::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_attr,
+                          sizeof(dark_attr));
 }
 
 void LiquidGlassBackdrop::Resize(int width, int height) {
@@ -476,9 +525,9 @@ void LiquidGlassBackdrop::Clear(HWND hwnd) {
   }
   impl_->ReleaseHostBackdrop(hwnd);
   if (hwnd) {
-    SetForceActiveWindowAppearance(hwnd, false);
+    SetForceActiveWindowAppearance(hwnd, impl_->build_number, false);
     EnableDwmBlurBehind(hwnd, false);
     SetSystemBackdropType(hwnd, impl_->build_number, 0);
-    SetAccentPolicy(hwnd, kAccentDisabled, 0);
+    SetAccentPolicy(hwnd, impl_->build_number, kAccentDisabled, 0);
   }
 }

@@ -98,10 +98,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   switch (message) {
     case WM_SIZE:
-      if (liquid_glass_backdrop_) {
+      if (wparam != SIZE_MINIMIZED && liquid_glass_backdrop_) {
         liquid_glass_backdrop_->Resize(LOWORD(lparam), HIWORD(lparam));
       }
       break;
+    case WM_DWMCOLORIZATIONCOLORCHANGED: {
+      LRESULT res =
+          Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+      if (liquid_glass_backdrop_) {
+        liquid_glass_backdrop_->ReapplyImmersiveDarkMode(hwnd);
+      }
+      return res;
+    }
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;

@@ -38,6 +38,9 @@ void main() {
     test('getTheme configures LiquidGlass and leaves classic themes untouched', () {
       final darkGlass = getTheme(ColorMode.liquidGlass, Colors.teal, Brightness.dark, null, isTv: false);
       expect(darkGlass.extension<LiquidGlassTokens>()?.isDark, isTrue);
+      expect(darkGlass.extension<LiquidGlassTokens>()?.flyout.a, closeTo(0xE6 / 255, 0.001));
+      expect(darkGlass.extension<LiquidGlassTokens>()?.flyoutSolid.a, 1.0);
+      expect(darkGlass.dialogTheme.backgroundColor, darkGlass.extension<LiquidGlassTokens>()?.flyoutSolid);
       expect(darkGlass.scaffoldBackgroundColor, Colors.transparent);
       expect(darkGlass.inputDecorationTheme.borderRadius, BorderRadius.circular(8));
       expect((darkGlass.cardTheme.shape as RoundedRectangleBorder).borderRadius, BorderRadius.circular(12));

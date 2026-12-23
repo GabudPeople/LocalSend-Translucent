@@ -24,6 +24,10 @@ class LiquidGlassBackdrop {
   // Resizes the WinRT HostBackdropBrush root visual if active.
   void Resize(int width, int height);
 
+  // Re-applies the app's dark/light caption preference after DWM colorization
+  // notifications so OS registry updates don't override the in-app theme.
+  void ReapplyImmersiveDarkMode(HWND hwnd);
+
   // Releases WinRT composition objects before window destruction.
   void Clear(HWND hwnd);
 
