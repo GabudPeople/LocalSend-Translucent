@@ -301,8 +301,23 @@ extension LiquidGlassContextExt on BuildContext {
   LiquidGlassTokens? get liquidGlass => Theme.of(this).extension<LiquidGlassTokens>();
 }
 
+class _LiquidGlassBackdropScope extends InheritedWidget {
+  final bool nativeBackdropActive;
+  final bool nativeBlurAdjustable;
+
+  const _LiquidGlassBackdropScope({
+    required this.nativeBackdropActive,
+    required this.nativeBlurAdjustable,
+    required super.child,
+  });
+
+  @override
+  bool updateShouldNotify(covariant _LiquidGlassBackdropScope oldWidget) =>
+      oldWidget.nativeBackdropActive != nativeBackdropActive || oldWidget.nativeBlurAdjustable != nativeBlurAdjustable;
+}
+
 /// Hosts the LiquidGlass backdrop layer behind the entire app navigator and
-/// notifies native desktop window integration when the theme changes.
+/// notifies native desktop window integration when the theme or blur changes.
 class LiquidGlassBackdropHost extends StatefulWidget {
   final Widget child;
 
@@ -311,6 +326,18 @@ class LiquidGlassBackdropHost extends StatefulWidget {
     super.key,
   });
 
+  /// Whether a native OS backdrop is visibly composited behind Flutter.
+  static bool isNativeActiveOf(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_LiquidGlassBackdropScope>();
+    return scope?.nativeBackdropActive ?? LiquidGlassPlatform.nativeBackdropActive;
+  }
+
+  /// Whether the active backdrop supports live blur slider updates.
+  static bool isBlurAdjustableOf(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_LiquidGlassBackdropScope>();
+    return scope?.nativeBlurAdjustable ?? LiquidGlassPlatform.nativeBlurAdjustable;
+  }
+
   @override
   State<LiquidGlassBackdropHost> createState() => _LiquidGlassBackdropHostState();
 }
@@ -318,7 +345,10 @@ class LiquidGlassBackdropHost extends StatefulWidget {
 class _LiquidGlassBackdropHostState extends State<LiquidGlassBackdropHost> {
   bool? _lastEnabled;
   bool? _lastDark;
+  double? _lastBlur;
+  int _syncSeq = 0;
   bool _nativeBackdropActive = false;
+  bool _nativeBlurAdjustable = true;
 
   @override
   void didChangeDependencies() {
@@ -326,19 +356,41 @@ class _LiquidGlassBackdropHostState extends State<LiquidGlassBackdropHost> {
     final tokens = context.liquidGlass;
     final enabled = tokens != null;
     final dark = tokens?.isDark ?? (Theme.of(context).brightness == Brightness.dark);
+    final blur = tokens?.blurSigma ?? 18.0;
 
     if (enabled != _lastEnabled || dark != _lastDark) {
       _lastEnabled = enabled;
       _lastDark = dark;
-      unawaited(_syncPlatformBackdrop(enabled: enabled, dark: dark));
+      _lastBlur = blur;
+      unawaited(_syncPlatformBackdrop(enabled: enabled, dark: dark, blur: blur));
+    } else if (enabled && blur != _lastBlur) {
+      _lastBlur = blur;
+      unawaited(_syncPlatformBlur(blur));
     }
   }
 
-  Future<void> _syncPlatformBackdrop({required bool enabled, required bool dark}) async {
-    final active = await LiquidGlassPlatform.apply(enabled: enabled, dark: dark);
-    if (mounted && active != _nativeBackdropActive) {
+  Future<void> _syncPlatformBackdrop({
+    required bool enabled,
+    required bool dark,
+    required double blur,
+  }) async {
+    final seq = ++_syncSeq;
+    final active = await LiquidGlassPlatform.apply(enabled: enabled, dark: dark, blur: blur);
+    final adjustable = LiquidGlassPlatform.nativeBlurAdjustable;
+    if (mounted && seq == _syncSeq && (active != _nativeBackdropActive || adjustable != _nativeBlurAdjustable)) {
       setState(() {
         _nativeBackdropActive = active;
+        _nativeBlurAdjustable = adjustable;
+      });
+    }
+  }
+
+  Future<void> _syncPlatformBlur(double blur) async {
+    final seq = _syncSeq;
+    final adjustable = await LiquidGlassPlatform.setBlur(blur);
+    if (mounted && seq == _syncSeq && adjustable != _nativeBlurAdjustable) {
+      setState(() {
+        _nativeBlurAdjustable = adjustable;
       });
     }
   }
@@ -346,24 +398,28 @@ class _LiquidGlassBackdropHostState extends State<LiquidGlassBackdropHost> {
   @override
   Widget build(BuildContext context) {
     final tokens = context.liquidGlass;
-    if (tokens == null) {
-      return widget.child;
-    }
+    final content = tokens == null
+        ? widget.child
+        : Stack(
+            fit: StackFit.expand,
+            children: [
+              if (!_nativeBackdropActive)
+                RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _LiquidGlassCanvasPainter(isDark: tokens.isDark),
+                  ),
+                ),
+              IgnorePointer(
+                child: ColoredBox(color: tokens.glassTint),
+              ),
+              widget.child,
+            ],
+          );
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (!_nativeBackdropActive)
-          RepaintBoundary(
-            child: CustomPaint(
-              painter: _LiquidGlassCanvasPainter(isDark: tokens.isDark),
-            ),
-          ),
-        IgnorePointer(
-          child: ColoredBox(color: tokens.glassTint),
-        ),
-        widget.child,
-      ],
+    return _LiquidGlassBackdropScope(
+      nativeBackdropActive: _nativeBackdropActive,
+      nativeBlurAdjustable: _nativeBlurAdjustable,
+      child: content,
     );
   }
 }
@@ -587,7 +643,7 @@ class GlassSurface extends StatelessWidget {
     }
 
     final effectiveRadius = borderRadius ?? tokens.cardBorderRadius;
-    final sigma = blurSigma ?? (LiquidGlassPlatform.nativeBackdropActive ? 0.0 : tokens.blurSigma);
+    final sigma = blurSigma ?? (LiquidGlassBackdropHost.isNativeActiveOf(context) ? 0.0 : tokens.blurSigma);
     final effectiveColor = color ?? tokens.glassLayer;
     final effectiveBorder = border ?? Border.all(color: borderColor ?? tokens.stroke, width: 1);
 
@@ -677,7 +733,7 @@ class GlassCard extends StatelessWidget {
       child: ClipRRect(
         borderRadius: effectiveRadius,
         child: _maybeBlur(
-          enabled: blur && !LiquidGlassPlatform.nativeBackdropActive,
+          enabled: blur && !LiquidGlassBackdropHost.isNativeActiveOf(context),
           sigma: tokens.blurSigma,
           child: Material(
             color: effectiveColor,

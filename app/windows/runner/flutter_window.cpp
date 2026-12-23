@@ -41,6 +41,7 @@ bool FlutterWindow::OnCreate() {
         if (call.method_name() == "apply") {
           bool enabled = false;
           bool dark = true;
+          double blur = 18.0;
           if (const auto* args =
                   std::get_if<flutter::EncodableMap>(call.arguments())) {
             if (auto it = args->find(flutter::EncodableValue("enabled"));
@@ -55,11 +56,37 @@ bool FlutterWindow::OnCreate() {
                 dark = *v;
               }
             }
+            if (auto it = args->find(flutter::EncodableValue("blur"));
+                it != args->end()) {
+              if (const auto* d = std::get_if<double>(&it->second)) {
+                blur = *d;
+              } else if (const auto* i = std::get_if<int32_t>(&it->second)) {
+                blur = static_cast<double>(*i);
+              }
+            }
           }
           const bool native_active =
               liquid_glass_backdrop_ &&
-              liquid_glass_backdrop_->Apply(GetHandle(), enabled, dark);
+              liquid_glass_backdrop_->Apply(GetHandle(), enabled, dark, blur);
           result->Success(flutter::EncodableValue(native_active));
+          return;
+        }
+        if (call.method_name() == "setBlur") {
+          double blur = 18.0;
+          if (const auto* args =
+                  std::get_if<flutter::EncodableMap>(call.arguments())) {
+            if (auto it = args->find(flutter::EncodableValue("blur"));
+                it != args->end()) {
+              if (const auto* d = std::get_if<double>(&it->second)) {
+                blur = *d;
+              } else if (const auto* i = std::get_if<int32_t>(&it->second)) {
+                blur = static_cast<double>(*i);
+              }
+            }
+          }
+          const bool handled =
+              liquid_glass_backdrop_ && liquid_glass_backdrop_->SetBlur(blur);
+          result->Success(flutter::EncodableValue(handled));
           return;
         }
         result->NotImplemented();
@@ -86,27 +113,31 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  const bool is_bounds_message =
+      message == WM_SIZE || message == WM_MOVE ||
+      message == WM_WINDOWPOSCHANGED || message == WM_DPICHANGED ||
+      message == WM_SHOWWINDOW || message == WM_ACTIVATE;
+  const bool force_hide = message == WM_SHOWWINDOW && wparam == FALSE;
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
                                                       lparam);
     if (result) {
+      if (is_bounds_message && liquid_glass_backdrop_) {
+        liquid_glass_backdrop_->UpdateBounds(hwnd, force_hide);
+      }
       return *result;
     }
   }
 
   switch (message) {
-    case WM_SIZE:
-      if (wparam != SIZE_MINIMIZED && liquid_glass_backdrop_) {
-        liquid_glass_backdrop_->Resize(LOWORD(lparam), HIWORD(lparam));
-      }
-      break;
     case WM_DWMCOLORIZATIONCOLORCHANGED: {
       LRESULT res =
           Win32Window::MessageHandler(hwnd, message, wparam, lparam);
       if (liquid_glass_backdrop_) {
-        liquid_glass_backdrop_->ReapplyImmersiveDarkMode(hwnd);
+        liquid_glass_backdrop_->ReapplyTheme(hwnd);
       }
       return res;
     }
@@ -115,5 +146,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       break;
   }
 
-  return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+  const LRESULT res =
+      Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+  if (is_bounds_message && liquid_glass_backdrop_) {
+    liquid_glass_backdrop_->UpdateBounds(hwnd, force_hide);
+  }
+  return res;
 }

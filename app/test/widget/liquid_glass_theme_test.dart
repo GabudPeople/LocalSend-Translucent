@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/model/persistence/color_mode.dart';
 import 'package:localsend_app/provider/tv_provider.dart';
+import 'package:localsend_app/util/native/liquid_glass_platform.dart';
 import 'package:localsend_app/widget/big_button.dart';
 import 'package:localsend_app/widget/custom_dropdown_button.dart';
 import 'package:localsend_app/widget/list_tile/custom_list_tile.dart';
@@ -150,5 +152,62 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets(
+      'syncs apply/setBlur on Windows and disables duplicate card blur when native backdrop is active',
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      (tester) async {
+        const channel = MethodChannel('org.localsend.localsend_app/liquid_glass');
+        final calls = <MethodCall>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          if (call.method == 'apply') {
+            return true;
+          }
+          if (call.method == 'setBlur') {
+            return true;
+          }
+          return null;
+        });
+        addTearDown(() async {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+          await LiquidGlassPlatform.apply(enabled: false, dark: true);
+        });
+
+        Widget buildApp(double blur) => RefenaScope(
+          overrides: [tvProvider.overrideWithValue(false)],
+          child: MaterialApp(
+            theme: getTheme(ColorMode.liquidGlass, Colors.teal, Brightness.dark, null, isTv: false, glassBlur: blur),
+            builder: (context, child) => LiquidGlassBackdropHost(child: child!),
+            home: const Scaffold(
+              body: GlassCard(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('Native Glass'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(buildApp(18.0));
+        await tester.pumpAndSettle();
+
+        expect(calls.map((c) => c.method), ['apply', 'setBlur']);
+        expect(calls.first.arguments, {'enabled': true, 'dark': true, 'blur': 18.0});
+        expect(calls.last.arguments, {'blur': 18.0});
+        expect(find.byType(BackdropFilter), findsNothing);
+        expect(LiquidGlassPlatform.nativeBackdropActive, isTrue);
+        expect(LiquidGlassPlatform.nativeBlurAdjustable, isTrue);
+
+        await tester.pumpWidget(buildApp(26.0));
+        await tester.pumpAndSettle();
+
+        expect(calls.last.method, 'setBlur');
+        expect(calls.last.arguments, {'blur': 26.0});
+        expect(find.byType(BackdropFilter), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

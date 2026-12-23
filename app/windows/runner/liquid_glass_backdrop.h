@@ -17,18 +17,24 @@ class LiquidGlassBackdrop {
   LiquidGlassBackdrop& operator=(const LiquidGlassBackdrop&) = delete;
 
   // Applies or clears the native backdrop and DWM frame styling on |hwnd|.
-  // Returns true only when native transparent composition is explicitly opted
-  // in (`LOCALSEND_NATIVE_BACKDROP=1`) and a translucent backdrop succeeded.
-  bool Apply(HWND hwnd, bool enabled, bool dark);
+  // Uses a separate click-through underlay HWND behind Flutter for Windows 11
+  // `HostBackdropBrush` so a `DesktopWindowTarget` never occludes `FLUTTERVIEW`.
+  // Returns true when a translucent OS backdrop is actively shown behind Flutter.
+  bool Apply(HWND hwnd, bool enabled, bool dark, double blur = 18.0);
 
-  // Resizes the WinRT HostBackdropBrush root visual if active.
-  void Resize(int width, int height);
+  // Updates the Gaussian blur / opacity curve on the active underlay backdrop.
+  // Returns true when live blur adjustment is supported by the active backend.
+  bool SetBlur(double blur);
 
-  // Re-applies the app's dark/light caption preference after DWM colorization
-  // notifications so OS registry updates don't override the in-app theme.
-  void ReapplyImmersiveDarkMode(HWND hwnd);
+  // Keeps the underlay HWND aligned and z-ordered directly behind |hwnd|, or
+  // hides it when |hwnd| is minimized, hidden, or |force_hide| is true.
+  void UpdateBounds(HWND hwnd, bool force_hide = false);
 
-  // Releases WinRT composition objects before window destruction.
+  // Re-applies dark/light mode, caption, text, and border colors after DWM
+  // colorization notifications so OS registry updates don't override them.
+  void ReapplyTheme(HWND hwnd);
+
+  // Releases WinRT composition objects and destroys the underlay HWND.
   void Clear(HWND hwnd);
 
  private:

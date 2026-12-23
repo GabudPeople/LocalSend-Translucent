@@ -17,7 +17,6 @@ import 'package:localsend_app/util/alias_generator.dart';
 import 'package:localsend_app/util/device_type_ext.dart';
 import 'package:localsend_app/util/i18n.dart';
 import 'package:localsend_app/util/native/device_info_helper.dart';
-import 'package:localsend_app/util/native/liquid_glass_platform.dart';
 import 'package:localsend_app/util/native/macos_channel.dart';
 import 'package:localsend_app/util/native/pick_directory_path.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
@@ -879,7 +878,9 @@ class _GlassBlurEntryState extends State<_GlassBlurEntry> {
     final theme = Theme.of(context);
     final borderRadius = theme.inputDecorationTheme.borderRadius;
     final shownValue = (_dragValue ?? widget.value).clamp(0.0, 32.0);
-    final nativeFixed = LiquidGlassPlatform.nativeBackdropActive;
+    final nativeActive = LiquidGlassBackdropHost.isNativeActiveOf(context);
+    final blurAdjustable = LiquidGlassBackdropHost.isBlurAdjustableOf(context);
+    final nativeFixed = nativeActive && !blurAdjustable;
 
     final slider = SliderTheme(
       data: SliderTheme.of(context).copyWith(
@@ -938,7 +939,11 @@ class _GlassBlurEntryState extends State<_GlassBlurEntry> {
 
     return _SettingsEntry(
       label: 'Glass Blur',
-      description: nativeFixed ? 'OS backdrop blur is fixed on this window' : 'Adjust blur strength for in-app glass surfaces',
+      description: nativeFixed
+          ? 'OS backdrop blur is fixed on this backend'
+          : nativeActive
+          ? 'Adjust desktop frost blur intensity'
+          : 'Adjust blur strength for in-app glass surfaces',
       child: SizedBox(
         height: 50,
         child: ClipRRect(
