@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:local_hero/local_hero.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/provider/settings_provider.dart';
 import 'package:localsend_app/widget/dialogs/text_field_tv.dart';
@@ -95,7 +96,7 @@ class _NetworkInterfacesPageState extends State<NetworkInterfacesPage> {
                         : null;
                     return Padding(
                       padding: const EdgeInsets.only(right: 10),
-                      child: Card(
+                      child: GlassCard(
                         child: Padding(
                           padding: const EdgeInsets.all(8),
                           child: Column(

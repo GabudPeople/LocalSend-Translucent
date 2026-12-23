@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:localsend_app/util/message_preview.dart';
@@ -78,7 +79,7 @@ class SelectedFilesPage extends StatelessWidget {
                       highlightColor: Colors.transparent,
                       hoverColor: Colors.transparent,
                       onTap: file.path != null ? () async => openFile(context, file.fileType, file.path!) : null,
-                      child: Card(
+                      child: GlassCard(
                         child: Padding(
                           padding: const EdgeInsets.all(10),
                           child: Row(

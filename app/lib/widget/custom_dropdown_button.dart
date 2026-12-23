@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/widget/tv_focus_ring.dart';
 
@@ -19,28 +20,44 @@ class CustomDropdownButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glass = context.liquidGlass;
     final borderRadius = Theme.of(context).inputDecorationTheme.borderRadius;
-    final shape = RoundedRectangleBorder(borderRadius: borderRadius);
+    final shape = RoundedRectangleBorder(
+      borderRadius: borderRadius,
+      side: glass != null ? BorderSide(color: glass.stroke, width: 1) : BorderSide.none,
+    );
+    final dropdown = DropdownButton<T>(
+      value: value,
+      isExpanded: expanded,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      underline: Container(),
+      borderRadius: borderRadius,
+      dropdownColor: glass?.flyout,
+      items: items,
+      onChanged: onChanged == null
+          ? null
+          : (value) {
+              if (value != null) {
+                onChanged!(value);
+              }
+            },
+    );
+
     return TvFocusRing.around(
       shape: shape,
       child: Material(
-        color: Theme.of(context).inputDecorationTheme.fillColor,
+        color: glass?.control ?? Theme.of(context).inputDecorationTheme.fillColor,
         shape: shape,
-        child: DropdownButton<T>(
-          value: value,
-          isExpanded: expanded,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          underline: Container(),
-          borderRadius: borderRadius,
-          items: items,
-          onChanged: onChanged == null
-              ? null
-              : (value) {
-                  if (value != null) {
-                    onChanged!(value);
-                  }
-                },
-        ),
+        clipBehavior: glass != null ? Clip.antiAlias : Clip.none,
+        child: glass == null
+            ? dropdown
+            : GlassHighlightOverlay(
+                rimInset: glass.rimInsetElement,
+                showSheen: false,
+                showTopRim: true,
+                showBottomRim: true,
+                child: dropdown,
+              ),
       ),
     );
   }

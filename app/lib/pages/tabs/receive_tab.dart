@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/state/server/server_state.dart';
@@ -97,10 +98,33 @@ class _ReceiveTabState extends State<ReceiveTab> {
                         InitialFadeTransition(
                           duration: const Duration(milliseconds: 300),
                           delay: const Duration(milliseconds: 500),
-                          child: Text(
-                            serverState == null ? t.general.offline : localIps.map((ip) => '#${ip.visualId}').toSet().join(' '),
-                            style: const TextStyle(fontSize: 24),
-                            textAlign: TextAlign.center,
+                          child: Builder(
+                            builder: (context) {
+                              final glass = context.liquidGlass;
+                              final label = Text(
+                                serverState == null ? t.general.offline : localIps.map((ip) => '#${ip.visualId}').toSet().join(' '),
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  color: glass != null ? (serverState == null ? glass.ink3 : glass.accent) : null,
+                                  fontWeight: glass != null ? FontWeight.w500 : null,
+                                ),
+                                textAlign: TextAlign.center,
+                              );
+                              if (glass == null) {
+                                return label;
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: GlassSurface(
+                                  color: glass.control,
+                                  borderRadius: BorderRadius.circular(999),
+                                  borderColor: glass.stroke,
+                                  rimInset: 18,
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                                  child: label,
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
@@ -153,11 +177,12 @@ class _WhatsNewBanner extends StatelessWidget {
     void dismiss() => context.ref.notifier(whatsNewBannerProvider).setState((_) => null);
 
     final colors = Theme.of(context).colorScheme;
-    return Card(
+    final glass = context.liquidGlass;
+    return GlassCard(
       margin: const EdgeInsets.only(right: 8),
       clipBehavior: Clip.antiAlias,
       shape: const StadiumBorder(),
-      color: colors.secondaryContainerIfDark,
+      color: glass?.layerStrong ?? colors.secondaryContainerIfDark,
       child: InkWell(
         onTap: () async {
           final ref = context.ref;
@@ -270,7 +295,7 @@ class _InfoBox extends StatelessWidget {
         alignment: Alignment.topRight,
         child: Padding(
           padding: const EdgeInsets.all(15),
-          child: Card(
+          child: GlassCard(
             child: Padding(
               padding: const EdgeInsets.all(15),
               child: Table(

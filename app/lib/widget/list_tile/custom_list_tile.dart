@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/widget/tv_focus_ring.dart';
 
@@ -21,12 +22,13 @@ class CustomListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const borderRadius = BorderRadius.all(Radius.circular(10));
-    const shape = RoundedRectangleBorder(borderRadius: borderRadius);
-    return Card(
+    final glass = context.liquidGlass;
+    final borderRadius = glass?.cardBorderRadius ?? const BorderRadius.all(Radius.circular(10));
+    final shape = RoundedRectangleBorder(borderRadius: borderRadius);
+    return GlassCard(
       margin: EdgeInsets.zero,
       shape: shape,
-      color: Theme.of(context).colorScheme.secondaryContainerIfDark,
+      color: glass != null ? glass.glassLayer : Theme.of(context).colorScheme.secondaryContainerIfDark,
       child: InkWell(
         onTap: onTap,
         borderRadius: borderRadius,

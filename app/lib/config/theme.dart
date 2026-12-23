@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/persistence/color_mode.dart';
 import 'package:localsend_app/provider/device_info_provider.dart';
@@ -11,8 +12,35 @@ import 'package:yaru/yaru.dart' as yaru;
 final _borderRadius = BorderRadius.circular(5);
 
 ThemeData getTheme(ColorMode colorMode, Color customColor, Brightness brightness, DynamicColors? dynamicColors, {required bool isTv}) {
-  final theme = colorMode == ColorMode.yaru ? _getYaruTheme(brightness) : _getLocalSendTheme(colorMode, customColor, brightness, dynamicColors);
+  final theme = switch (colorMode) {
+    ColorMode.yaru => _getYaruTheme(brightness),
+    ColorMode.liquidGlass => _getLiquidGlassTheme(brightness),
+    _ => _getLocalSendTheme(colorMode, customColor, brightness, dynamicColors),
+  };
   return isTv ? _withFocusRing(theme) : theme;
+}
+
+String? _resolveFontFamily() {
+  // https://github.com/localsend/localsend/issues/52
+  if (checkPlatform([TargetPlatform.windows])) {
+    return switch (LocaleSettings.currentLocale) {
+      AppLocale.ja => 'Yu Gothic UI',
+      AppLocale.ko => 'Malgun Gothic',
+      AppLocale.zhCn => 'Microsoft YaHei UI',
+      AppLocale.zhHk || AppLocale.zhTw => 'Microsoft JhengHei UI',
+      _ => 'Segoe UI Variable Display',
+    };
+  } else if (checkPlatform([TargetPlatform.linux])) {
+    return switch (LocaleSettings.currentLocale) {
+      AppLocale.ja => 'Noto Sans CJK JP',
+      AppLocale.ko => 'Noto Sans CJK KR',
+      AppLocale.zhCn => 'Noto Sans CJK SC',
+      AppLocale.zhHk || AppLocale.zhTw => 'Noto Sans CJK TC',
+      _ => 'Noto Sans',
+    };
+  } else {
+    return null;
+  }
 }
 
 ThemeData _getLocalSendTheme(ColorMode colorMode, Color customColor, Brightness brightness, DynamicColors? dynamicColors) {
@@ -28,27 +56,7 @@ ThemeData _getLocalSendTheme(ColorMode colorMode, Color customColor, Brightness 
     borderRadius: _borderRadius,
   );
 
-  // https://github.com/localsend/localsend/issues/52
-  final String? fontFamily;
-  if (checkPlatform([TargetPlatform.windows])) {
-    fontFamily = switch (LocaleSettings.currentLocale) {
-      AppLocale.ja => 'Yu Gothic UI',
-      AppLocale.ko => 'Malgun Gothic',
-      AppLocale.zhCn => 'Microsoft YaHei UI',
-      AppLocale.zhHk || AppLocale.zhTw => 'Microsoft JhengHei UI',
-      _ => 'Segoe UI Variable Display',
-    };
-  } else if (checkPlatform([TargetPlatform.linux])) {
-    fontFamily = switch (LocaleSettings.currentLocale) {
-      AppLocale.ja => 'Noto Sans CJK JP',
-      AppLocale.ko => 'Noto Sans CJK KR',
-      AppLocale.zhCn => 'Noto Sans CJK SC',
-      AppLocale.zhHk || AppLocale.zhTw => 'Noto Sans CJK TC',
-      _ => 'Noto Sans',
-    };
-  } else {
-    fontFamily = null;
-  }
+  final fontFamily = _resolveFontFamily();
 
   return ThemeData(
     colorScheme: colorScheme,
@@ -80,6 +88,297 @@ ThemeData _getLocalSendTheme(ColorMode colorMode, Color customColor, Brightness 
       ),
     ),
     fontFamily: fontFamily,
+  );
+}
+
+ThemeData _getLiquidGlassTheme(Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  final tokens = isDark ? LiquidGlassTokens.dark() : LiquidGlassTokens.light();
+  final elementRadius = tokens.elementBorderRadius;
+  final cardRadius = tokens.cardBorderRadius;
+
+  final baseScheme = ColorScheme.fromSeed(
+    seedColor: tokens.accent,
+    brightness: brightness,
+  );
+
+  final colorScheme = baseScheme.copyWith(
+    primary: tokens.accent,
+    onPrimary: tokens.onAccent,
+    secondary: tokens.accent,
+    onSecondary: tokens.onAccent,
+    secondaryContainer: tokens.layerStrong,
+    onSecondaryContainer: tokens.ink,
+    surface: Colors.transparent,
+    onSurface: tokens.ink,
+    onSurfaceVariant: tokens.ink2,
+    surfaceContainerLowest: tokens.glassChart,
+    surfaceContainerLow: tokens.glassLayer,
+    surfaceContainer: tokens.glassLayer,
+    surfaceContainerHigh: tokens.layerStrong,
+    surfaceContainerHighest: tokens.controlChecked,
+    outline: tokens.strokeStrong,
+    outlineVariant: tokens.stroke,
+    error: tokens.danger,
+    onError: tokens.onDanger,
+    surfaceTint: Colors.transparent,
+  );
+
+  final inputBorder = OutlineInputBorder(
+    borderSide: BorderSide(color: tokens.stroke, width: 1),
+    borderRadius: elementRadius,
+  );
+
+  final focusedInputBorder = OutlineInputBorder(
+    borderSide: BorderSide(color: tokens.accent, width: 1.5),
+    borderRadius: elementRadius,
+  );
+
+  final overlayColor = WidgetStateProperty.resolveWith<Color?>((states) {
+    if (states.contains(WidgetState.pressed)) return tokens.press;
+    if (states.contains(WidgetState.hovered)) return tokens.hoverStrong;
+    if (states.contains(WidgetState.focused)) return tokens.hover;
+    return null;
+  });
+
+  final elementShape = RoundedRectangleBorder(
+    borderRadius: elementRadius,
+    side: BorderSide(color: tokens.stroke, width: 1),
+  );
+
+  final cardShape = RoundedRectangleBorder(
+    borderRadius: cardRadius,
+    side: BorderSide(color: tokens.stroke, width: 1),
+  );
+
+  final flyoutShape = RoundedRectangleBorder(
+    borderRadius: cardRadius,
+    side: BorderSide(color: tokens.strokeStrong, width: 1),
+  );
+
+  final fontFamily = _resolveFontFamily();
+
+  return ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    colorScheme: colorScheme,
+    extensions: [tokens],
+    visualDensity: VisualDensity.standard,
+    fontFamily: fontFamily,
+    scaffoldBackgroundColor: Colors.transparent,
+    canvasColor: tokens.flyout,
+    cardColor: tokens.glassLayer,
+    dividerColor: tokens.stroke,
+    hoverColor: tokens.hover,
+    splashColor: tokens.hoverStrong,
+    highlightColor: tokens.press,
+    appBarTheme: AppBarTheme(
+      backgroundColor: Colors.transparent,
+      foregroundColor: tokens.ink,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+    ),
+    cardTheme: CardThemeData(
+      color: tokens.glassLayer,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      elevation: 0,
+      shape: cardShape,
+      clipBehavior: Clip.antiAlias,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: tokens.flyout,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      elevation: 0,
+      barrierColor: tokens.scrim,
+      shape: flyoutShape,
+      titleTextStyle: TextStyle(
+        color: tokens.ink,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        fontFamily: fontFamily,
+      ),
+      contentTextStyle: TextStyle(
+        color: tokens.ink2,
+        fontSize: 14,
+        fontFamily: fontFamily,
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: tokens.flyout,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      elevation: 0,
+      shape: flyoutShape,
+      textStyle: TextStyle(color: tokens.ink, fontSize: 13, fontFamily: fontFamily),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: tokens.flyout,
+      modalBackgroundColor: tokens.flyout,
+      modalBarrierColor: tokens.scrim,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
+        side: BorderSide(color: tokens.strokeStrong, width: 1),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: tokens.flyout,
+      contentTextStyle: TextStyle(color: tokens.ink, fontFamily: fontFamily),
+      elevation: 0,
+      behavior: SnackBarBehavior.floating,
+      shape: flyoutShape,
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: tokens.tip,
+        borderRadius: elementRadius,
+        border: Border.all(color: tokens.strokeStrong, width: 1),
+      ),
+      textStyle: TextStyle(color: tokens.ink, fontSize: 12, fontFamily: fontFamily),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: Colors.transparent,
+      indicatorColor: tokens.control,
+      indicatorShape: elementShape,
+      selectedIconTheme: IconThemeData(color: tokens.ink),
+      unselectedIconTheme: IconThemeData(color: tokens.ink2),
+      selectedLabelTextStyle: TextStyle(color: tokens.ink, fontWeight: FontWeight.w600, fontFamily: fontFamily),
+      unselectedLabelTextStyle: TextStyle(color: tokens.ink2, fontFamily: fontFamily),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: tokens.controlChecked,
+      indicatorShape: elementShape,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(color: states.contains(WidgetState.selected) ? tokens.ink : tokens.ink2),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.selected) ? tokens.ink : tokens.ink2,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.normal,
+          fontFamily: fontFamily,
+        ),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: tokens.control,
+      hoverColor: tokens.controlHover,
+      border: inputBorder,
+      enabledBorder: inputBorder,
+      focusedBorder: focusedInputBorder,
+      contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ButtonStyle(
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return tokens.control.withValues(alpha: tokens.control.a * 0.5);
+          if (states.contains(WidgetState.pressed)) return tokens.press;
+          if (states.contains(WidgetState.hovered)) return tokens.controlHover;
+          return tokens.control;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return tokens.ink3;
+          return tokens.ink;
+        }),
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return BorderSide(color: tokens.stroke.withValues(alpha: tokens.stroke.a * 0.6));
+          return BorderSide(color: tokens.stroke, width: 1);
+        }),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: elementRadius)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+        overlayColor: overlayColor,
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(
+        elevation: const WidgetStatePropertyAll(0),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return tokens.control;
+          if (states.contains(WidgetState.pressed)) return tokens.accent.withValues(alpha: 0.85);
+          if (states.contains(WidgetState.hovered)) return tokens.accent.withValues(alpha: 0.92);
+          return tokens.accent;
+        }),
+        foregroundColor: WidgetStatePropertyAll(tokens.onAccent),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: elementRadius)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) return tokens.press;
+          if (states.contains(WidgetState.hovered)) return tokens.controlHover;
+          return tokens.control;
+        }),
+        foregroundColor: WidgetStatePropertyAll(tokens.ink),
+        side: WidgetStatePropertyAll(BorderSide(color: tokens.strokeStrong, width: 1)),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: elementRadius)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+        overlayColor: overlayColor,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStatePropertyAll(tokens.ink),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: elementRadius)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
+        overlayColor: overlayColor,
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStatePropertyAll(tokens.ink),
+        overlayColor: overlayColor,
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return tokens.accent;
+        return tokens.control;
+      }),
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return tokens.onAccent;
+        return tokens.ink2;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return Colors.transparent;
+        return tokens.strokeStrong;
+      }),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: tokens.accent,
+      linearTrackColor: tokens.control,
+      circularTrackColor: tokens.control,
+    ),
+    dividerTheme: DividerThemeData(
+      color: tokens.stroke,
+      thickness: 1,
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged)) {
+          return tokens.scrollThumbHover;
+        }
+        return tokens.scrollThumb;
+      }),
+      radius: const Radius.circular(8),
+      thickness: const WidgetStatePropertyAll(6),
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: tokens.ink,
+      textColor: tokens.ink,
+      shape: RoundedRectangleBorder(borderRadius: elementRadius),
+    ),
   );
 }
 
@@ -138,7 +437,13 @@ extension ColorSchemeExt on ColorScheme {
 }
 
 extension InputDecorationThemeExt on InputDecorationThemeData {
-  BorderRadius get borderRadius => _borderRadius;
+  BorderRadius get borderRadius {
+    final border = enabledBorder;
+    if (border is OutlineInputBorder) {
+      return border.borderRadius;
+    }
+    return _borderRadius;
+  }
 }
 
 /// A remote has no pointer, so the subtle default focus highlight is the only hint of where the user is.
@@ -175,6 +480,7 @@ ColorScheme _determineColorScheme(ColorMode mode, Color customColor, Brightness 
   final colorScheme = switch (mode) {
     ColorMode.system => brightness == Brightness.light ? dynamicColors?.light : dynamicColors?.dark,
     ColorMode.localsend => null,
+    ColorMode.liquidGlass => throw 'Should reach here',
     ColorMode.oled => (dynamicColors?.dark ?? defaultColorScheme).copyWith(
       surface: Colors.black,
     ),

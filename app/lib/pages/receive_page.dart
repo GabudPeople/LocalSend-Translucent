@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/persistence/color_mode.dart';
@@ -201,7 +202,7 @@ class _ReceivePageState extends State<ReceivePage> with Refena {
                                                 padding: const EdgeInsets.only(top: 20),
                                                 child: SizedBox(
                                                   height: 100,
-                                                  child: Card(
+                                                  child: GlassCard(
                                                     child: SingleChildScrollView(
                                                       child: Padding(
                                                         padding: const EdgeInsets.all(10),

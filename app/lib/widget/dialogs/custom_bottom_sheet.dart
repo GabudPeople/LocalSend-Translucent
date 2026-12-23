@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:routerino/routerino.dart';
 
 class CustomBottomSheet extends StatelessWidget {
@@ -13,11 +14,12 @@ class CustomBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glass = context.liquidGlass;
     return RouterinoBottomSheet(
       title: title,
       description: description,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      borderRadius: 20,
+      backgroundColor: glass?.flyout ?? Theme.of(context).scaffoldBackgroundColor,
+      borderRadius: glass?.cardRadius ?? 20,
       child: child,
     );
   }

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/state/server/receive_session_state.dart';
@@ -460,7 +461,8 @@ class _ProgressPageState extends State<ProgressPage> with Refena {
                 alignment: Alignment.bottomCenter,
                 child: Padding(
                   padding: const EdgeInsets.only(left: 10, right: 10, bottom: 10),
-                  child: Card(
+                  child: GlassCard(
+                    strong: true,
                     child: Padding(
                       padding: const EdgeInsets.only(left: 15, right: 15, bottom: 5, top: 10),
                       child: Column(

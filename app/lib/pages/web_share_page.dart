@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/cross_file.dart';
@@ -185,8 +186,9 @@ class _WebSharePageState extends State<WebSharePage> with Refena {
               children: [
                 Text(t.webSharePage.openLink(n: networkState.localIps.length), style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),
-                Card(
-                  color: Theme.of(context).colorScheme.secondaryContainer,
+                GlassCard(
+                  strong: true,
+                  color: Theme.of(context).extension<LiquidGlassTokens>()?.layerStrong ?? Theme.of(context).colorScheme.secondaryContainer,
                   child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: Column(
@@ -273,7 +275,7 @@ class _WebSharePageState extends State<WebSharePage> with Refena {
                     final session = entry.value;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Card(
+                      child: GlassCard(
                         child: Padding(
                           padding: const EdgeInsets.all(10),
                           child: Row(

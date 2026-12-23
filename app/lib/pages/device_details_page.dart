@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/persistence/favorite_device.dart';
@@ -197,12 +198,13 @@ class _HttpChannels extends StatelessWidget {
     final incoming = channels.any((c) => c.inbound != null) ? _ArrowState.works : _ArrowState.unknown;
     // The row starts with this device, so in RTL the outgoing arrow points left.
     final outgoingRightwards = Directionality.of(context) == TextDirection.ltr;
-    return Card(
+    final glass = context.liquidGlass;
+    return GlassCard(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: glass?.cardBorderRadius ?? BorderRadius.circular(10),
       ),
-      color: Theme.of(context).colorScheme.secondaryContainerIfDark,
+      color: glass?.glassLayer ?? Theme.of(context).colorScheme.secondaryContainerIfDark,
       child: Padding(
         padding: const EdgeInsets.all(15),
         child: Column(

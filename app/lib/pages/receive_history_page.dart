@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/persistence/receive_history_entry.dart';
@@ -78,10 +79,12 @@ class ReceiveHistoryPage extends StatelessWidget {
               children: [
                 const SizedBox(width: 15),
                 ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.secondaryContainerIfDark,
-                    foregroundColor: Theme.of(context).colorScheme.onSecondaryContainerIfDark,
-                  ),
+                  style: context.liquidGlass != null
+                      ? null
+                      : ElevatedButton.styleFrom(
+                          backgroundColor: Theme.of(context).colorScheme.secondaryContainerIfDark,
+                          foregroundColor: Theme.of(context).colorScheme.onSecondaryContainerIfDark,
+                        ),
                   onPressed: checkPlatform([TargetPlatform.iOS])
                       ? null
                       : () async {
@@ -94,10 +97,12 @@ class ReceiveHistoryPage extends StatelessWidget {
                 ),
                 const SizedBox(width: 20),
                 ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.secondaryContainerIfDark,
-                    foregroundColor: Theme.of(context).colorScheme.onSecondaryContainerIfDark,
-                  ),
+                  style: context.liquidGlass != null
+                      ? null
+                      : ElevatedButton.styleFrom(
+                          backgroundColor: Theme.of(context).colorScheme.secondaryContainerIfDark,
+                          foregroundColor: Theme.of(context).colorScheme.onSecondaryContainerIfDark,
+                        ),
                   onPressed: entries.isEmpty
                       ? null
                       : () async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 
 class DeviceBadge extends StatelessWidget {
   final Color backgroundColor;
@@ -13,11 +14,13 @@ class DeviceBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glass = context.liquidGlass;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: glass != null ? 1 : 0),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(glass != null ? 6 : 5),
+        border: glass != null ? Border.all(color: glass.stroke, width: 1) : null,
       ),
       child: Text(label, style: TextStyle(color: foregroundColor)),
     );

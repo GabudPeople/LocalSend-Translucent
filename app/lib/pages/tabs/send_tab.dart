@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/send_mode.dart';
@@ -83,7 +84,7 @@ class SendTab extends StatelessWidget {
                 }).toList(),
               ),
             ] else ...[
-              Card(
+              GlassCard(
                 margin: const EdgeInsets.only(bottom: 10, left: _horizontalPadding, right: _horizontalPadding),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(start: 15, top: 5, bottom: 15),

@@ -212,7 +212,7 @@ class PersistenceService {
   static Future<void> _initColorSetting(SharedPreferences prefs, bool supportsDynamicColors) async {
     await prefs.setString(
       _colorKey,
-      checkPlatform([TargetPlatform.android]) && supportsDynamicColors ? ColorMode.system.name : ColorMode.localsend.name,
+      ColorMode.liquidGlass.name,
     );
   }
 
@@ -302,9 +302,9 @@ class PersistenceService {
   ColorMode getColorMode() {
     final value = _prefs.getString(_colorKey);
     if (value == null) {
-      return ColorMode.system;
+      return ColorMode.liquidGlass;
     }
-    return ColorMode.values.firstWhereOrNull((color) => color.name == value) ?? ColorMode.system;
+    return ColorMode.values.firstWhereOrNull((color) => color.name == value) ?? ColorMode.liquidGlass;
   }
 
   Future<void> setColorMode(ColorMode color) async {

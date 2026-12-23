@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/persistence/color_mode.dart';
@@ -228,33 +229,54 @@ class SettingsTab extends StatelessWidget {
                 if (checkPlatformWithFileSystem())
                   _SettingsEntry(
                     label: t.settingsTab.receive.destination,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        backgroundColor: Theme.of(context).inputDecorationTheme.fillColor,
-                        shape: RoundedRectangleBorder(borderRadius: Theme.of(context).inputDecorationTheme.borderRadius),
-                        foregroundColor: Theme.of(context).colorScheme.onSurface,
-                      ),
-                      onPressed: () async {
-                        if (vm.settings.destination != null) {
-                          await ref.notifier(settingsProvider).setDestination(null);
-                          if (defaultTargetPlatform == TargetPlatform.macOS) {
-                            await removeExistingDestinationAccess();
-                          }
-                          return;
-                        }
+                    child: Builder(
+                      builder: (context) {
+                        final glass = context.liquidGlass;
+                        final borderRadius = Theme.of(context).inputDecorationTheme.borderRadius;
+                        final button = TextButton(
+                          style: TextButton.styleFrom(
+                            backgroundColor: glass?.control ?? Theme.of(context).inputDecorationTheme.fillColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: borderRadius,
+                              side: glass != null ? BorderSide(color: glass.stroke, width: 1) : BorderSide.none,
+                            ),
+                            foregroundColor: glass?.ink ?? Theme.of(context).colorScheme.onSurface,
+                          ),
+                          onPressed: () async {
+                            if (vm.settings.destination != null) {
+                              await ref.notifier(settingsProvider).setDestination(null);
+                              if (defaultTargetPlatform == TargetPlatform.macOS) {
+                                await removeExistingDestinationAccess();
+                              }
+                              return;
+                            }
 
-                        final directory = await pickDirectoryPath();
-                        if (directory != null) {
-                          if (defaultTargetPlatform == TargetPlatform.macOS) {
-                            await persistDestinationFolderAccess(directory);
-                          }
-                          await ref.notifier(settingsProvider).setDestination(directory);
-                        }
+                            final directory = await pickDirectoryPath();
+                            if (directory != null) {
+                              if (defaultTargetPlatform == TargetPlatform.macOS) {
+                                await persistDestinationFolderAccess(directory);
+                              }
+                              await ref.notifier(settingsProvider).setDestination(directory);
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Text(vm.settings.destination ?? t.settingsTab.receive.downloads, style: Theme.of(context).textTheme.titleMedium),
+                          ),
+                        );
+                        return glass == null
+                            ? button
+                            : ClipRRect(
+                                borderRadius: borderRadius,
+                                child: GlassHighlightOverlay(
+                                  rimInset: glass.rimInsetElement,
+                                  showSheen: false,
+                                  showTopRim: true,
+                                  showBottomRim: true,
+                                  child: button,
+                                ),
+                              );
                       },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Text(vm.settings.destination ?? t.settingsTab.receive.downloads, style: Theme.of(context).textTheme.titleMedium),
-                      ),
                     ),
                   ),
                 if (checkPlatformWithGallery())
@@ -335,42 +357,61 @@ class SettingsTab extends StatelessWidget {
                 ),
                 _SettingsEntry(
                   label: '${t.settingsTab.network.server}${vm.serverState == null ? ' (${t.general.offline})' : ''}',
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).inputDecorationTheme.fillColor,
-                      borderRadius: Theme.of(context).inputDecorationTheme.borderRadius,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        if (vm.serverState == null)
+                  child: Builder(
+                    builder: (context) {
+                      final glass = context.liquidGlass;
+                      final borderRadius = Theme.of(context).inputDecorationTheme.borderRadius;
+                      final row = Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          if (vm.serverState == null)
+                            Tooltip(
+                              message: t.general.start,
+                              child: TextButton(
+                                style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface, iconSize: 24),
+                                onPressed: () => vm.onTapStartServer(context),
+                                child: const Icon(Icons.play_arrow),
+                              ),
+                            )
+                          else
+                            Tooltip(
+                              message: t.general.restart,
+                              child: TextButton(
+                                style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface, iconSize: 24),
+                                onPressed: () => vm.onTapRestartServer(context),
+                                child: const Icon(Icons.refresh),
+                              ),
+                            ),
                           Tooltip(
-                            message: t.general.start,
+                            message: t.general.stop,
                             child: TextButton(
                               style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface, iconSize: 24),
-                              onPressed: () => vm.onTapStartServer(context),
-                              child: const Icon(Icons.play_arrow),
-                            ),
-                          )
-                        else
-                          Tooltip(
-                            message: t.general.restart,
-                            child: TextButton(
-                              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface, iconSize: 24),
-                              onPressed: () => vm.onTapRestartServer(context),
-                              child: const Icon(Icons.refresh),
+                              onPressed: vm.serverState == null ? null : vm.onTapStopServer,
+                              child: const Icon(Icons.stop),
                             ),
                           ),
-                        Tooltip(
-                          message: t.general.stop,
-                          child: TextButton(
-                            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface, iconSize: 24),
-                            onPressed: vm.serverState == null ? null : vm.onTapStopServer,
-                            child: const Icon(Icons.stop),
+                        ],
+                      );
+                      return ClipRRect(
+                        borderRadius: borderRadius,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: glass?.control ?? Theme.of(context).inputDecorationTheme.fillColor,
+                            borderRadius: borderRadius,
+                            border: glass != null ? Border.all(color: glass.stroke, width: 1) : null,
                           ),
+                          child: glass == null
+                              ? row
+                              : GlassHighlightOverlay(
+                                  rimInset: glass.rimInsetElement,
+                                  showSheen: false,
+                                  showTopRim: true,
+                                  showBottomRim: true,
+                                  child: row,
+                                ),
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ),
                 _SettingsEntry(
@@ -682,35 +723,49 @@ class _BooleanEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glass = context.liquidGlass;
     final theme = Theme.of(context);
     final borderRadius = theme.inputDecorationTheme.borderRadius;
     final toggle = Switch(
       value: value,
       onChanged: onChanged,
-      activeTrackColor: theme.colorScheme.primary,
-      activeThumbColor: theme.colorScheme.onPrimary,
-      inactiveThumbColor: theme.colorScheme.outline,
-      inactiveTrackColor: theme.colorScheme.surface,
+      activeTrackColor: glass?.accent ?? theme.colorScheme.primary,
+      activeThumbColor: glass?.onAccent ?? theme.colorScheme.onPrimary,
+      inactiveThumbColor: glass?.ink2 ?? theme.colorScheme.outline,
+      inactiveTrackColor: glass?.control ?? theme.colorScheme.surface,
     );
 
     if (!context.watch(tvProvider)) {
+      final box = Container(
+        width: double.infinity,
+        height: 50,
+        decoration: BoxDecoration(
+          color: glass?.control ?? theme.inputDecorationTheme.fillColor,
+          borderRadius: borderRadius,
+          border: glass != null ? Border.all(color: glass.stroke, width: 1) : null,
+        ),
+      );
       return _SettingsEntry(
         label: label,
         description: description,
-        child: Stack(
-          children: [
-            Container(
-              width: double.infinity,
-              height: 50,
-              decoration: BoxDecoration(
-                color: theme.inputDecorationTheme.fillColor,
-                borderRadius: borderRadius,
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: Stack(
+            children: [
+              glass == null
+                  ? box
+                  : GlassHighlightOverlay(
+                      rimInset: glass.rimInsetElement,
+                      showSheen: false,
+                      showTopRim: true,
+                      showBottomRim: true,
+                      child: box,
+                    ),
+              Positioned.fill(
+                child: Center(child: toggle),
               ),
-            ),
-            Positioned.fill(
-              child: Center(child: toggle),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -729,8 +784,9 @@ class _BooleanEntry extends StatelessWidget {
           child: Ink(
             height: 50,
             decoration: BoxDecoration(
-              color: theme.inputDecorationTheme.fillColor,
+              color: glass?.control ?? theme.inputDecorationTheme.fillColor,
               borderRadius: borderRadius,
+              border: glass != null ? Border.all(color: glass.stroke, width: 1) : null,
             ),
             child: Center(child: ExcludeFocus(child: toggle)),
           ),
@@ -754,24 +810,41 @@ class _ButtonEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SettingsEntry(
-      label: label,
-      child: TextButton(
-        style: TextButton.styleFrom(
-          backgroundColor: Theme.of(context).inputDecorationTheme.fillColor,
-          shape: RoundedRectangleBorder(borderRadius: Theme.of(context).inputDecorationTheme.borderRadius),
-          foregroundColor: Theme.of(context).colorScheme.onSurface,
+    final glass = context.liquidGlass;
+    final borderRadius = Theme.of(context).inputDecorationTheme.borderRadius;
+    final button = TextButton(
+      style: TextButton.styleFrom(
+        backgroundColor: glass?.control ?? Theme.of(context).inputDecorationTheme.fillColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: borderRadius,
+          side: glass != null ? BorderSide(color: glass.stroke, width: 1) : BorderSide.none,
         ),
-        onPressed: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Text(
-            buttonLabel,
-            style: Theme.of(context).textTheme.titleMedium,
-            textAlign: TextAlign.center,
-          ),
+        foregroundColor: glass?.ink ?? Theme.of(context).colorScheme.onSurface,
+      ),
+      onPressed: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Text(
+          buttonLabel,
+          style: Theme.of(context).textTheme.titleMedium,
+          textAlign: TextAlign.center,
         ),
       ),
+    );
+    return _SettingsEntry(
+      label: label,
+      child: glass == null
+          ? button
+          : ClipRRect(
+              borderRadius: borderRadius,
+              child: GlassHighlightOverlay(
+                rimInset: glass.rimInsetElement,
+                showSheen: false,
+                showTopRim: true,
+                showBottomRim: true,
+                child: button,
+              ),
+            ),
     );
   }
 }
@@ -791,7 +864,7 @@ class _SettingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: padding,
-      child: Card(
+      child: GlassCard(
         child: Padding(
           padding: const EdgeInsets.only(left: 15, right: 15, top: 15),
           child: Column(
@@ -826,6 +899,7 @@ extension on ColorMode {
     return switch (this) {
       ColorMode.system => t.settingsTab.general.colorOptions.system,
       ColorMode.localsend => t.appName,
+      ColorMode.liquidGlass => 'LiquidGlass',
       ColorMode.oled => t.settingsTab.general.colorOptions.oled,
       ColorMode.yaru => 'Yaru',
       ColorMode.custom => t.settingsTab.general.colorOptions.custom,

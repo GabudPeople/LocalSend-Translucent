@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/model/changelog.dart';
 import 'package:localsend_app/util/system_date_time_formatter.dart';
@@ -12,11 +13,12 @@ class ChangelogReleaseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final glass = context.liquidGlass;
+    return GlassCard(
       margin: margin,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      color: Theme.of(context).colorScheme.secondaryContainerIfDark,
+      shape: RoundedRectangleBorder(borderRadius: glass?.cardBorderRadius ?? BorderRadius.circular(10)),
+      color: glass?.glassLayer ?? Theme.of(context).colorScheme.secondaryContainerIfDark,
       child: child,
     );
   }

@@ -2,10 +2,13 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
+#include "liquid_glass_backdrop.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -28,6 +31,13 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Native Windows 11 HostBackdropBrush / DWM LiquidGlass backdrop helper.
+  std::unique_ptr<LiquidGlassBackdrop> liquid_glass_backdrop_;
+
+  // Method channel bridge for Dart LiquidGlassPlatform calls.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      liquid_glass_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
