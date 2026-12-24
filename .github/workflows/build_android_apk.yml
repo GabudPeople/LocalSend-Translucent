@@ -26,7 +26,6 @@ jobs:
   build_apk:
     needs: build
     runs-on: ubuntu-22.04
-    environment: packaging
 
     steps:
       - name: Checkout repository
@@ -40,23 +39,42 @@ jobs:
           mkdir -p $APK_BUILD_DIR
           cp -r . $APK_BUILD_DIR
 
-      - name: Decode key.properties file
-        working-directory: ${{ env.APK_BUILD_DIR }}
-        env:
-          ENCODED_STRING: ${{ secrets.ANDROID_KEY_PROPERTIES }}
-        run: echo $ENCODED_STRING | base64 -di > app/android/key.properties
-
-      - name: Decode android-keystore.jks file
-        working-directory: ${{ env.APK_BUILD_DIR }}
-        env:
-          ENCODED_STRING: ${{ secrets.ANDROID_KEY_STORE }}
-        run: mkdir secrets && echo $ENCODED_STRING | base64 -di > secrets/android-keystore.jks
-
       - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Configure Android signing
+        working-directory: ${{ env.APK_BUILD_DIR }}
+        env:
+          KEY_PROPERTIES_B64: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+          KEY_STORE_B64: ${{ secrets.ANDROID_KEY_STORE }}
+        run: |
+          mkdir -p secrets
+          if [ -n "$KEY_PROPERTIES_B64" ] && [ -n "$KEY_STORE_B64" ]; then
+            echo "$KEY_PROPERTIES_B64" | base64 -di > app/android/key.properties
+            echo "$KEY_STORE_B64" | base64 -di > secrets/android-keystore.jks
+            echo "Using repository signing secrets."
+          else
+            keytool -genkeypair -v \
+              -keystore secrets/android-keystore.jks \
+              -storetype JKS \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias localsend \
+              -storepass localsend \
+              -keypass localsend \
+              -dname "CN=LocalSend Translucent, O=LocalSend, C=US"
+            printf '%s\n' \
+              "storePassword=localsend" \
+              "keyPassword=localsend" \
+              "keyAlias=localsend" \
+              "storeFile=${{ env.APK_BUILD_DIR }}/secrets/android-keystore.jks" \
+              > app/android/key.properties
+            echo "Generated self-signed release keystore for fork build."
+          fi
 
       - name: Install Flutter
         uses: subosito/flutter-action@v2
@@ -80,11 +98,20 @@ jobs:
         working-directory: ${{ env.APK_BUILD_DIR }}/app
         run: flutter build apk --split-per-abi
 
+      - name: Rename APKs
+        working-directory: ${{ env.APK_BUILD_DIR }}/app/build/app/outputs/flutter-apk
+        run: |
+          VERSION="${{ needs.build.outputs.version }}"
+          cp app-armeabi-v7a-release.apk "LocalSend-${VERSION}-android-armeabi-v7a.apk"
+          cp app-arm64-v8a-release.apk "LocalSend-${VERSION}-android-arm64-v8a.apk"
+          cp app-x86_64-release.apk "LocalSend-${VERSION}-android-x86_64.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
           name: apk-result
+          if-no-files-found: error
           path: |
-            ${{ env.APK_BUILD_DIR }}/app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-            ${{ env.APK_BUILD_DIR }}/app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-            ${{ env.APK_BUILD_DIR }}/app/build/app/outputs/flutter-apk/app-x86_64-release.apk
+            ${{ env.APK_BUILD_DIR }}/app/build/app/outputs/flutter-apk/LocalSend-${{ needs.build.outputs.version }}-android-armeabi-v7a.apk
+            ${{ env.APK_BUILD_DIR }}/app/build/app/outputs/flutter-apk/LocalSend-${{ needs.build.outputs.version }}-android-arm64-v8a.apk
+            ${{ env.APK_BUILD_DIR }}/app/build/app/outputs/flutter-apk/LocalSend-${{ needs.build.outputs.version }}-android-x86_64.apk
