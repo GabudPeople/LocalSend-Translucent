@@ -1,5 +1,6 @@
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter/services.dart';
+import 'package:localsend_isolates/util/content_uri_helper.dart';
 import 'package:logging/logging.dart';
 
 part 'android_channel.mapper.dart';
@@ -86,6 +87,41 @@ Future<void> flushPendingShareIntentsAndroid() async {
 Future<void> openGallery() async {
   _logger.info('Opening gallery');
   await _methodChannel.invokeMethod('openGallery');
+}
+
+/// Checks whether this app still holds persisted read+write SAF permission
+/// for a picked Android directory tree URI.
+Future<bool> hasPersistedUriPermissionAndroid({required String uri}) async {
+  try {
+    return await _methodChannel.invokeMethod<bool>('hasPersistedUriPermission', {
+          'uri': uri,
+        }) ??
+        false;
+  } catch (e) {
+    _logger.warning('Could not check persisted URI permission for $uri', e);
+    return false;
+  }
+}
+
+/// Formats an Android SAF tree URI or filesystem path for display in Settings.
+String formatAndroidDirectoryLabel(String path) {
+  if (!path.startsWith('content://')) {
+    return path;
+  }
+  final decoded = ContentUriHelper.getPathFromTreeUri(path);
+  if (decoded == null || decoded.isEmpty) {
+    return path;
+  }
+  final colonIndex = decoded.indexOf(':');
+  if (colonIndex == -1) {
+    return decoded;
+  }
+  final volume = decoded.substring(0, colonIndex);
+  final relative = decoded.substring(colonIndex + 1);
+  if (volume == 'primary') {
+    return relative.isEmpty ? 'Internal Storage' : relative;
+  }
+  return relative.isEmpty ? volume : '$volume/$relative';
 }
 
 @MappableClass()

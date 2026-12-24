@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:localsend_app/model/state/server/receive_session_state.dart';
 import 'package:localsend_app/model/state/server/receiving_file.dart';
 import 'package:localsend_app/pages/home_page.dart';
@@ -21,6 +22,7 @@ import 'package:localsend_app/provider/receive_history_provider.dart';
 import 'package:localsend_app/provider/security_provider.dart';
 import 'package:localsend_app/provider/selection/selected_receiving_files_provider.dart';
 import 'package:localsend_app/provider/settings_provider.dart';
+import 'package:localsend_app/util/native/channel/android_channel.dart';
 import 'package:localsend_app/util/native/directories.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
 import 'package:localsend_app/util/native/tray_helper.dart';
@@ -151,9 +153,12 @@ class ReceiveController {
       );
 
       // accept all files
-      await acceptFileRequest({
-        for (final f in files.values) f.id: f.fileName,
-      });
+      await acceptFileRequest(
+        {
+          for (final f in files.values) f.id: f.fileName,
+        },
+        isQuickSave: true,
+      );
       return;
     }
 
@@ -379,6 +384,9 @@ class ReceiveController {
           ),
         ),
       );
+      if (checkPlatform([TargetPlatform.android]) && isCbzFileName(receivingFile.desiredName!) && _isPermissionErrorMessage(error)) {
+        _showCbzPermissionPromptSnackBar();
+      }
     }
 
     server.ref
@@ -519,7 +527,7 @@ class ReceiveController {
   }
 
   /// Accepts the file request with the given [fileNameMap] (file id -> desired file name).
-  Future<void> acceptFileRequest(Map<String, String> fileNameMap) async {
+  Future<void> acceptFileRequest(Map<String, String> fileNameMap, {bool isQuickSave = false}) async {
     final session = server.getStateOrNull()?.session;
     if (session == null || session.status != SessionStatus.waiting) {
       return;
@@ -531,6 +539,25 @@ class ReceiveController {
       server.ref.redux(parentIsolateProvider).dispatch(IsolateHttpServerPrepareUploadDecisionAction(config: _buildReceiveConfig(session, {})));
       closeSession();
       return;
+    }
+
+    String? cbzDestinationDir;
+    if (checkPlatform([TargetPlatform.android])) {
+      final settings = server.ref.read(settingsProvider);
+      final preferredCbzDir = settings.cbzDestination ?? session.destinationDirectory;
+      final hasCbz = fileNameMap.values.any(isCbzFileName);
+      if (hasCbz) {
+        cbzDestinationDir = await _ensureCbzFolderPermission(preferredCbzDir);
+        if (cbzDestinationDir == null) {
+          _showSnackBar('Folder permission is required to save CBZ files.');
+          if (isQuickSave) {
+            declineFileRequest();
+          }
+          return;
+        }
+      } else {
+        cbzDestinationDir = preferredCbzDir;
+      }
     }
 
     server.setState(
@@ -597,10 +624,83 @@ class ReceiveController {
     }
     server.ref
         .redux(parentIsolateProvider)
-        .dispatch(IsolateHttpServerPrepareUploadDecisionAction(config: _buildReceiveConfig(updatedSession, fileNameMap)));
+        .dispatch(
+          IsolateHttpServerPrepareUploadDecisionAction(
+            config: _buildReceiveConfig(updatedSession, fileNameMap, cbzDestinationDirectory: cbzDestinationDir),
+          ),
+        );
   }
 
-  HttpServerReceiveConfig _buildReceiveConfig(ReceiveSessionState session, Map<String, String> fileNameMap) {
+  Future<String?> _ensureCbzFolderPermission(String directory) async {
+    if (directory.startsWith('content://')) {
+      final hasGrant = await hasPersistedUriPermissionAndroid(uri: directory);
+      if (hasGrant) {
+        return directory;
+      }
+      _logger.warning('Persisted SAF write permission missing for CBZ folder $directory; prompting user');
+      return await _requestCbzFolderGrant();
+    }
+
+    try {
+      await Directory(directory).create(recursive: true);
+      return directory;
+    } on FileSystemException catch (e) {
+      _logger.warning('Cannot create/access CBZ folder $directory', e);
+      final errno = e.osError?.errorCode;
+      if (errno == 13 || errno == 1 || _isPermissionErrorMessage(e.message)) {
+        return await _requestCbzFolderGrant();
+      }
+      rethrow;
+    }
+  }
+
+  Future<String?> _requestCbzFolderGrant() async {
+    try {
+      final picked = await pickDirectoryPathAndroid();
+      if (picked != null) {
+        await server.ref.notifier(settingsProvider).setCbzDestination(picked);
+      }
+      return picked;
+    } on PlatformException catch (e) {
+      if (e.code == 'CANCELED') {
+        return null;
+      }
+      _logger.warning('Failed to grant CBZ folder permission', e);
+      _showSnackBar('Please choose a writable subfolder (e.g. Download/Manga or Documents/Manga).');
+      return null;
+    }
+  }
+
+  bool _isPermissionErrorMessage(String message) {
+    final lower = message.toLowerCase();
+    return lower.contains('permission') || lower.contains('denied') || lower.contains('eacces') || lower.contains('eperm');
+  }
+
+  void _showSnackBar(String message) {
+    final messenger = ScaffoldMessenger.maybeOf(Routerino.context);
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _showCbzPermissionPromptSnackBar() {
+    final messenger = ScaffoldMessenger.maybeOf(Routerino.context);
+    messenger?.showSnackBar(
+      SnackBar(
+        content: const Text('Permission denied for the CBZ folder. Grant access to a writable subfolder.'),
+        action: SnackBarAction(
+          label: 'Grant',
+          onPressed: () {
+            unawaited(_requestCbzFolderGrant());
+          },
+        ),
+      ),
+    );
+  }
+
+  HttpServerReceiveConfig _buildReceiveConfig(
+    ReceiveSessionState session,
+    Map<String, String> fileNameMap, {
+    String? cbzDestinationDirectory,
+  }) {
     return HttpServerReceiveConfig(
       sessionId: session.sessionId,
       fileNameMap: fileNameMap,
@@ -608,6 +708,7 @@ class ReceiveController {
       cacheDirectory: session.cacheDirectory,
       saveToGallery: session.saveToGallery,
       androidSdkInt: server.ref.read(deviceInfoProvider).androidSdkInt,
+      cbzDestinationDirectory: cbzDestinationDirectory,
     );
   }
 

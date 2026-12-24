@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:localsend_app/config/liquid_glass.dart';
 import 'package:localsend_app/config/theme.dart';
 import 'package:localsend_app/gen/strings.g.dart';
@@ -16,6 +17,7 @@ import 'package:localsend_app/provider/version_provider.dart';
 import 'package:localsend_app/util/alias_generator.dart';
 import 'package:localsend_app/util/device_type_ext.dart';
 import 'package:localsend_app/util/i18n.dart';
+import 'package:localsend_app/util/native/channel/android_channel.dart';
 import 'package:localsend_app/util/native/device_info_helper.dart';
 import 'package:localsend_app/util/native/macos_channel.dart';
 import 'package:localsend_app/util/native/pick_directory_path.dart';
@@ -283,6 +285,89 @@ class SettingsTab extends StatelessWidget {
                                   child: button,
                                 ),
                               );
+                      },
+                    ),
+                  ),
+                if (checkPlatform([TargetPlatform.android]))
+                  _SettingsEntry(
+                    label: 'CBZ folder',
+                    description: 'Saves .cbz files in a folder named after each file',
+                    child: Builder(
+                      builder: (context) {
+                        final glass = context.liquidGlass;
+                        final borderRadius = Theme.of(context).inputDecorationTheme.borderRadius;
+                        final cbzDest = vm.settings.cbzDestination;
+                        final label = cbzDest == null ? 'Same as destination' : formatAndroidDirectoryLabel(cbzDest);
+                        final button = TextButton(
+                          style: TextButton.styleFrom(
+                            backgroundColor: glass?.control ?? Theme.of(context).inputDecorationTheme.fillColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: borderRadius,
+                              side: glass != null ? BorderSide(color: glass.stroke, width: 1) : BorderSide.none,
+                            ),
+                            foregroundColor: glass?.ink ?? Theme.of(context).colorScheme.onSurface,
+                          ),
+                          onPressed: () async {
+                            try {
+                              final directory = await pickDirectoryPath();
+                              if (directory != null) {
+                                await ref.notifier(settingsProvider).setCbzDestination(directory);
+                              }
+                            } on PlatformException catch (e) {
+                              if (e.code == 'CANCELED') {
+                                return;
+                              }
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Selected folder is read-only. Pick a writable subfolder like Download/Manga or Documents/Manga.'),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Text(
+                              label,
+                              style: Theme.of(context).textTheme.titleMedium,
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        );
+                        final decoratedButton = glass == null
+                            ? button
+                            : ClipRRect(
+                                borderRadius: borderRadius,
+                                child: GlassHighlightOverlay(
+                                  rimInset: glass.rimInsetElement,
+                                  showSheen: false,
+                                  showTopRim: true,
+                                  showBottomRim: true,
+                                  child: button,
+                                ),
+                              );
+                        if (cbzDest == null) {
+                          return decoratedButton;
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: decoratedButton),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              tooltip: 'Reset to destination',
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: () async {
+                                await ref.notifier(settingsProvider).setCbzDestination(null);
+                              },
+                            ),
+                          ],
+                        );
                       },
                     ),
                   ),

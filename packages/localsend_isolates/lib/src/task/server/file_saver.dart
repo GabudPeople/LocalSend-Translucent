@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:localsend_isolates/rust/api/filename.dart' as rust_filename;
 import 'package:localsend_isolates/util/android_channel.dart' as android_channel;
@@ -9,6 +10,30 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 final _logger = Logger('FileSaver');
+
+/// Returns true when [fileName] ends with `.cbz` (case-insensitive).
+bool isCbzFileName(String fileName) {
+  return p.basename(fileName).toLowerCase().endsWith('.cbz');
+}
+
+/// Maps a `.cbz` file name (stripping any incoming folder prefix) to
+/// `<stem>/<fileName>` so it is placed inside a folder named after the file
+/// directly under the CBZ destination directory.
+///
+/// Rejects path traversal via [sanitizeRelativeName]. Returns [fileName]
+/// unchanged when it is not a `.cbz` file.
+String resolveCbzRelativePath(String fileName) {
+  final components = sanitizeRelativeName(fileName);
+  final baseName = components.last;
+  if (!baseName.toLowerCase().endsWith('.cbz')) {
+    return fileName;
+  }
+
+  // Handle bare ".cbz" explicitly since path.basenameWithoutExtension returns ".cbz" for dotfiles.
+  final rawStem = baseName.length <= 4 ? '' : p.basenameWithoutExtension(baseName).trim();
+  final folderName = rawStem.isEmpty ? 'cbz' : rawStem;
+  return '$folderName/$baseName';
+}
 
 /// Where an incoming file should be written to.
 /// The actual writing is done by the Rust server which receives either a
@@ -37,6 +62,10 @@ class FileSaveTarget {
 /// [cacheDirectory]; call [saveCachedFileToGallery] after the file has been
 /// written.
 ///
+/// When [cbzDestinationDirectory] is non-null and [fileName] is a `.cbz` file,
+/// it is routed directly into `<cbzDestinationDirectory>/<stem>/<fileName>`
+/// and never sent to the OS gallery.
+///
 /// On Android, destinations that cannot be written directly (SAF content URIs
 /// and SD cards) are created via the Storage Access Framework and a writable
 /// file descriptor is returned instead of a path.
@@ -47,17 +76,31 @@ Future<FileSaveTarget> prepareFileSaveTarget({
   required bool saveToGallery,
   required Set<String> createdDirectories,
   int? androidSdkInt,
+  String? cbzDestinationDirectory,
+  Set<String>? cbzCreatedDirectories,
+  Map<String, String>? directoryUris,
+  Map<String, String>? cbzDirectoryUris,
 }) async {
-  final parentDirectory = saveToGallery ? cacheDirectory : destinationDirectory;
+  final routeAsCbz = cbzDestinationDirectory != null && isCbzFileName(fileName);
+  final effectiveSaveToGallery = routeAsCbz ? false : saveToGallery;
+  final parentDirectory = routeAsCbz
+      ? cbzDestinationDirectory
+      : effectiveSaveToGallery
+      ? cacheDirectory
+      : destinationDirectory;
+  final effectiveFileName = routeAsCbz ? resolveCbzRelativePath(fileName) : fileName;
+  final effectiveCreatedDirectories = routeAsCbz ? (cbzCreatedDirectories ?? createdDirectories) : createdDirectories;
+  final effectiveDirectoryUris = routeAsCbz ? cbzDirectoryUris : directoryUris;
 
   final (destinationPath, documentUri, finalName) = await digestFilePathAndPrepareDirectory(
     parentDirectory: parentDirectory,
-    fileName: fileName,
-    createdDirectories: createdDirectories,
+    fileName: effectiveFileName,
+    createdDirectories: effectiveCreatedDirectories,
+    directoryUris: effectiveDirectoryUris,
   );
 
   // When saveToGallery is enabled, the cache directory is used so SAF is not needed
-  if (!saveToGallery && androidSdkInt != null) {
+  if (!effectiveSaveToGallery && androidSdkInt != null) {
     String? parentUri;
     if (documentUri != null || destinationPath.startsWith('content://')) {
       parentUri = documentUri ?? destinationPath;
@@ -198,6 +241,7 @@ Future<(String, String?, String)> digestFilePathAndPrepareDirectory({
   required String parentDirectory,
   required String fileName,
   required Set<String> createdDirectories,
+  Map<String, String>? directoryUris,
 }) async {
   final components = sanitizeRelativeName(fileName);
   fileName = components.join('/');
@@ -205,12 +249,23 @@ Future<(String, String?, String)> digestFilePathAndPrepareDirectory({
   if (parentDirectory.startsWith('content://')) {
     final String documentUri;
     if (fileName.contains('/')) {
+      String? actualParentUri;
       try {
-        await android_channel.createMissingDirectoriesAndroid(parentUri: parentDirectory, fileName: fileName, createdDirectories: createdDirectories);
+        actualParentUri = await android_channel.createMissingDirectoriesAndroid(
+          parentUri: parentDirectory,
+          fileName: fileName,
+          createdDirectories: createdDirectories,
+          directoryUris: directoryUris,
+        );
+      } on PlatformException catch (e) {
+        if (e.code == 'PERMISSION_DENIED') {
+          rethrow;
+        }
+        _logger.warning('Could not create missing directories', e);
       } catch (e) {
         _logger.warning('Could not create missing directories', e);
       }
-      documentUri = ContentUriHelper.convertTreeUriToDocumentUri(treeUri: parentDirectory, suffix: fileName.parentPath());
+      documentUri = actualParentUri ?? ContentUriHelper.convertTreeUriToDocumentUri(treeUri: parentDirectory, suffix: fileName.parentPath());
     } else {
       // root directory
       documentUri = ContentUriHelper.convertTreeUriToDocumentUri(treeUri: parentDirectory, suffix: null);

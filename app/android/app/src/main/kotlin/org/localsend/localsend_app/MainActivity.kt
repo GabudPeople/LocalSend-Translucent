@@ -140,6 +140,8 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "hasPersistedUriPermission" -> handleHasPersistedUriPermission(call, result)
+
                 else -> result.notImplemented()
             }
         }
@@ -327,11 +329,28 @@ class MainActivity : FlutterActivity() {
 
     private fun openDirectoryPicker(onlyPath: Boolean) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        intent.addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        )
         startActivityForResult(
             intent,
             if (onlyPath) REQUEST_CODE_PICK_DIRECTORY_PATH else REQUEST_CODE_PICK_DIRECTORY
         )
+    }
+
+    private fun handleHasPersistedUriPermission(call: MethodCall, result: MethodChannel.Result) {
+        val uriString = call.argument<String>("uri")
+        if (uriString.isNullOrBlank()) {
+            result.success(false)
+            return
+        }
+        val target = Uri.parse(uriString)
+        val granted = contentResolver.persistedUriPermissions.any {
+            it.uri == target && it.isReadPermission && it.isWritePermission
+        }
+        result.success(granted)
     }
 
     private fun openFilePicker() {
@@ -384,13 +403,23 @@ class MainActivity : FlutterActivity() {
                 val uri: Uri? = data.data
                 val takeFlags: Int =
                     data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                if (uri != null) {
-                    contentResolver.takePersistableUriPermission(uri, takeFlags)
-                    pendingResult?.success(uri.toString())
-                    pendingResult = null
-                } else {
+                if (uri == null) {
                     pendingResult?.error("Error", "Failed to access directory", null)
                     pendingResult = null
+                } else if ((takeFlags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == 0) {
+                    pendingResult?.error("PERMISSION_DENIED", "Selected folder does not grant write permission", null)
+                    pendingResult = null
+                } else {
+                    try {
+                        contentResolver.takePersistableUriPermission(uri, takeFlags)
+                        pendingResult?.success(uri.toString())
+                    } catch (e: SecurityException) {
+                        pendingResult?.error("PERMISSION_DENIED", e.message ?: "Write permission denied for selected folder", null)
+                    } catch (e: Exception) {
+                        pendingResult?.error("Error", e.message ?: "Failed to persist folder permission", null)
+                    } finally {
+                        pendingResult = null
+                    }
                 }
             }
 
@@ -461,31 +490,52 @@ class MainActivity : FlutterActivity() {
 
     @SuppressLint("WrongConstant")
     private fun handleCreateDirectory(call: MethodCall, result: MethodChannel.Result) {
-        val documentUri = Uri.parse(call.argument<String>("documentUri")!!)
-        val directoryName = call.argument<String>("directoryName")!!
-
-        if (folderExists(documentUri, directoryName)) {
-            result.success(null)
+        val documentUriString = call.argument<String>("documentUri")
+        val directoryName = call.argument<String>("directoryName")
+        if (documentUriString.isNullOrBlank() || directoryName.isNullOrBlank()) {
+            result.error("INVALID_ARGUMENT", "Missing documentUri or directoryName", null)
             return
         }
 
-        DocumentsContract.createDocument(
-            context.contentResolver, documentUri, DocumentsContract.Document.MIME_TYPE_DIR,
-            directoryName
-        )
+        try {
+            val documentUri = Uri.parse(documentUriString)
+            val existingUri = findChildFolderUri(documentUri, directoryName)
+            if (existingUri != null) {
+                result.success(existingUri.toString())
+                return
+            }
 
-        result.success(null)
+            val createdUri = DocumentsContract.createDocument(
+                context.contentResolver,
+                documentUri,
+                DocumentsContract.Document.MIME_TYPE_DIR,
+                directoryName,
+            )
+            if (createdUri == null) {
+                result.error("CREATE_FAILED", "Could not create directory $directoryName", null)
+                return
+            }
+            result.success(createdUri.toString())
+        } catch (e: SecurityException) {
+            result.error("PERMISSION_DENIED", e.message ?: "Permission denied for directory creation", null)
+        } catch (e: Exception) {
+            result.error("CREATE_FAILED", e.message ?: "Failed to create directory", null)
+        }
     }
 
-    private fun folderExists(documentUri: Uri, folderName: String): Boolean {
+    private fun findChildFolderUri(documentUri: Uri, folderName: String): Uri? {
         var cursor: Cursor? = null
         try {
-            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(documentUri, DocumentsContract.getDocumentId(documentUri))
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                documentUri,
+                DocumentsContract.getDocumentId(documentUri),
+            )
             cursor = contentResolver.query(
                 childrenUri,
                 arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                     DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
                 ),
                 null,
                 null,
@@ -494,18 +544,19 @@ class MainActivity : FlutterActivity() {
 
             if (cursor != null) {
                 while (cursor.moveToNext()) {
-                    val displayName = cursor.getString(0)
-                    val mimeType = cursor.getString(1)
+                    val docId = cursor.getString(0)
+                    val displayName = cursor.getString(1)
+                    val mimeType = cursor.getString(2)
 
                     if (folderName == displayName && DocumentsContract.Document.MIME_TYPE_DIR == mimeType) {
-                        return true
+                        return DocumentsContract.buildDocumentUriUsingTree(documentUri, docId)
                     }
                 }
             }
         } finally {
             cursor?.close()
         }
-        return false
+        return null
     }
 
     private fun openGallery() {

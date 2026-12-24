@@ -60,6 +60,7 @@ class SettingsService extends PureNotifier<SettingsState> {
     networkBlacklist: _persistence.getNetworkBlacklist(),
     multicastGroup: _persistence.getMulticastGroup(),
     destination: _persistence.getDestination(),
+    cbzDestination: _persistence.getCbzDestination(),
     saveToGallery: _persistence.isSaveToGallery(),
     saveToHistory: _persistence.isSaveToHistory(),
     quickSave: _persistence.getQuickSave() == QuickSaveMode.on,
@@ -171,6 +172,13 @@ class SettingsService extends PureNotifier<SettingsState> {
     await _persistence.setDestination(destination);
     state = state.copyWith(
       destination: destination,
+    );
+  }
+
+  Future<void> setCbzDestination(String? cbzDestination) async {
+    await _persistence.setCbzDestination(cbzDestination);
+    state = state.copyWith(
+      cbzDestination: cbzDestination,
     );
   }
 

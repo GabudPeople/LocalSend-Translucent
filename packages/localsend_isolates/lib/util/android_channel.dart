@@ -39,38 +39,61 @@ Future<int> getFileDescriptorAndroid({required String uri}) async {
   return fileDescriptor;
 }
 
-Future<void> createDirectory({
+Future<String?> createDirectory({
   required String documentUri,
   required String directoryName,
 }) async {
   _logger.info('Creating directory "$directoryName" in $documentUri');
-  await _methodChannel.invokeMethod('createDirectory', {
+  return await _methodChannel.invokeMethod<String>('createDirectory', {
     'documentUri': documentUri,
     'directoryName': directoryName,
   });
 }
 
-Future<void> createMissingDirectoriesAndroid({
+Future<String?> createMissingDirectoriesAndroid({
   required String parentUri,
   required String fileName,
   required Set<String> createdDirectories,
+  Map<String, String>? directoryUris,
 }) async {
   final parts = fileName.split('/');
+  String? currentParentUri = ContentUriHelper.convertTreeUriToDocumentUri(
+    treeUri: parentUri,
+    suffix: null,
+  );
   for (int i = 0; i < parts.length - 1; i++) {
     final subDirPath = parts.sublist(0, i + 1).join('/');
     if (createdDirectories.contains(subDirPath)) {
+      currentParentUri =
+          directoryUris?[subDirPath] ??
+          ContentUriHelper.convertTreeUriToDocumentUri(
+            treeUri: parentUri,
+            suffix: subDirPath,
+          );
       continue;
     }
 
-    await createDirectory(
-      documentUri: ContentUriHelper.convertTreeUriToDocumentUri(
-        treeUri: parentUri,
-        suffix: i == 0 ? null : parts.sublist(0, i).join('/'),
-      ),
+    final createdUri = await createDirectory(
+      documentUri:
+          currentParentUri ??
+          ContentUriHelper.convertTreeUriToDocumentUri(
+            treeUri: parentUri,
+            suffix: i == 0 ? null : parts.sublist(0, i).join('/'),
+          ),
       directoryName: parts[i],
     );
     createdDirectories.add(subDirPath);
+    if (createdUri != null) {
+      currentParentUri = createdUri;
+      directoryUris?[subDirPath] = createdUri;
+    } else {
+      currentParentUri = ContentUriHelper.convertTreeUriToDocumentUri(
+        treeUri: parentUri,
+        suffix: subDirPath,
+      );
+    }
   }
+  return currentParentUri;
 }
 
 class CreatedFileAndroid {

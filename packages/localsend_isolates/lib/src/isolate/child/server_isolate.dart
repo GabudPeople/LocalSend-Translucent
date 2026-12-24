@@ -79,6 +79,10 @@ class HttpServerReceiveConfig {
   /// for destinations that cannot be written directly.
   final int? androidSdkInt;
 
+  /// Optional Android base directory for `.cbz` files. When non-null, `.cbz`
+  /// files are placed in `<cbzDestinationDirectory>/<stem>/<fileName>`.
+  final String? cbzDestinationDirectory;
+
   HttpServerReceiveConfig({
     required this.sessionId,
     required this.fileNameMap,
@@ -86,6 +90,7 @@ class HttpServerReceiveConfig {
     required this.cacheDirectory,
     required this.saveToGallery,
     required this.androidSdkInt,
+    this.cbzDestinationDirectory,
   });
 }
 
@@ -362,6 +367,14 @@ class _ReceiveSession {
   /// Directories already created inside the destination, shared across all
   /// files of the session.
   final Set<String> createdDirectories = {};
+
+  /// Provider-returned SAF document URIs for [createdDirectories].
+  final Map<String, String> directoryUris = {};
+
+  /// Separate SAF cache for `.cbz` destination directories so folder names
+  /// never collide with non-CBZ files sharing the same session.
+  final Set<String> cbzCreatedDirectories = {};
+  final Map<String, String> cbzDirectoryUris = {};
 
   /// One queue per file ID, so that uploads of the same file do not overlap.
   ///
@@ -666,6 +679,10 @@ Future<void> _handleFileUpload({
             saveToGallery: shouldSaveToGallery,
             createdDirectories: session.createdDirectories,
             androidSdkInt: config.androidSdkInt,
+            cbzDestinationDirectory: config.cbzDestinationDirectory,
+            cbzCreatedDirectories: session.cbzCreatedDirectories,
+            directoryUris: session.directoryUris,
+            cbzDirectoryUris: session.cbzDirectoryUris,
           );
     session.targets[fileId] = target;
   } catch (e, st) {

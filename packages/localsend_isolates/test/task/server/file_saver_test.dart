@@ -75,6 +75,63 @@ void main() {
     expect(existingContent.readAsStringSync(), 'keep');
     expect(existingFile.readAsStringSync(), 'existing');
   });
+
+  group('CBZ auto-folder routing', () {
+    test('detects .cbz extensions case-insensitively', () {
+      expect(isCbzFileName('One Piece 01.cbz'), isTrue);
+      expect(isCbzFileName('Manga/Ch02.CBZ'), isTrue);
+      expect(isCbzFileName('notes.txt'), isFalse);
+      expect(isCbzFileName('archive.cbz.zip'), isFalse);
+    });
+
+    test('resolves stem subfolder and strips incoming folder prefixes', () {
+      expect(resolveCbzRelativePath('One Piece 01.cbz'), 'One Piece 01/One Piece 01.cbz');
+      expect(resolveCbzRelativePath(p.join('outer', 'series', 'Ch.02.CBZ')), 'Ch.02/Ch.02.CBZ');
+      expect(resolveCbzRelativePath('.cbz'), 'cbz/.cbz');
+      expect(resolveCbzRelativePath('plain.pdf'), 'plain.pdf');
+      expect(() => resolveCbzRelativePath(p.join('..', 'evil.cbz')), throwsA('Path traversal detected'));
+    });
+
+    test('routes .cbz files into cbzDestinationDirectory/<stem>/<file.cbz> and keeps others in destinationDirectory', () async {
+      final cbzDest = p.join(tempDir.path, 'manga');
+      final cacheDest = p.join(tempDir.path, 'cache');
+
+      final cbzTarget = await prepareFileSaveTarget(
+        destinationDirectory: tempDir.path,
+        cacheDirectory: cacheDest,
+        fileName: p.join('incoming', 'Dandadan 01.cbz'),
+        saveToGallery: true,
+        createdDirectories: {},
+        cbzDestinationDirectory: cbzDest,
+        cbzCreatedDirectories: {},
+      );
+      expect(cbzTarget.path, p.join(cbzDest, 'Dandadan 01', 'Dandadan 01.cbz'));
+      expect(Directory(p.join(cbzDest, 'Dandadan 01')).existsSync(), isTrue);
+
+      File(cbzTarget.path!).writeAsStringSync('first');
+      final dupTarget = await prepareFileSaveTarget(
+        destinationDirectory: tempDir.path,
+        cacheDirectory: cacheDest,
+        fileName: 'Dandadan 01.cbz',
+        saveToGallery: false,
+        createdDirectories: {},
+        cbzDestinationDirectory: cbzDest,
+        cbzCreatedDirectories: {},
+      );
+      expect(dupTarget.path, p.join(cbzDest, 'Dandadan 01', 'Dandadan 01 (2).cbz'));
+
+      final normalTarget = await prepareFileSaveTarget(
+        destinationDirectory: tempDir.path,
+        cacheDirectory: cacheDest,
+        fileName: 'readme.txt',
+        saveToGallery: false,
+        createdDirectories: {},
+        cbzDestinationDirectory: cbzDest,
+        cbzCreatedDirectories: {},
+      );
+      expect(normalTarget.path, p.join(tempDir.path, 'readme.txt'));
+    });
+  });
 }
 
 /// The sanitizer lives in the Rust library, which is not loaded in unit tests.

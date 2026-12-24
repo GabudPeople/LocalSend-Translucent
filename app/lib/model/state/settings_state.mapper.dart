@@ -79,6 +79,11 @@ class SettingsStateMapper extends ClassMapperBase<SettingsState> {
     'destination',
     _$destination,
   );
+  static String? _$cbzDestination(SettingsState v) => v.cbzDestination;
+  static const Field<SettingsState, String> _f$cbzDestination = Field(
+    'cbzDestination',
+    _$cbzDestination,
+  );
   static bool _$saveToGallery(SettingsState v) => v.saveToGallery;
   static const Field<SettingsState, bool> _f$saveToGallery = Field(
     'saveToGallery',
@@ -194,6 +199,7 @@ class SettingsStateMapper extends ClassMapperBase<SettingsState> {
     #networkBlacklist: _f$networkBlacklist,
     #multicastGroup: _f$multicastGroup,
     #destination: _f$destination,
+    #cbzDestination: _f$cbzDestination,
     #saveToGallery: _f$saveToGallery,
     #saveToHistory: _f$saveToHistory,
     #quickSave: _f$quickSave,
@@ -230,6 +236,7 @@ class SettingsStateMapper extends ClassMapperBase<SettingsState> {
       networkBlacklist: data.dec(_f$networkBlacklist),
       multicastGroup: data.dec(_f$multicastGroup),
       destination: data.dec(_f$destination),
+      cbzDestination: data.dec(_f$cbzDestination),
       saveToGallery: data.dec(_f$saveToGallery),
       saveToHistory: data.dec(_f$saveToHistory),
       quickSave: data.dec(_f$quickSave),
@@ -332,6 +339,7 @@ abstract class SettingsStateCopyWith<$R, $In extends SettingsState, $Out>
     List<String>? networkBlacklist,
     String? multicastGroup,
     String? destination,
+    String? cbzDestination,
     bool? saveToGallery,
     bool? saveToHistory,
     bool? quickSave,
@@ -396,6 +404,7 @@ class _SettingsStateCopyWithImpl<$R, $Out>
     Object? networkBlacklist = $none,
     String? multicastGroup,
     Object? destination = $none,
+    Object? cbzDestination = $none,
     bool? saveToGallery,
     bool? saveToHistory,
     bool? quickSave,
@@ -430,6 +439,7 @@ class _SettingsStateCopyWithImpl<$R, $Out>
       if (networkBlacklist != $none) #networkBlacklist: networkBlacklist,
       if (multicastGroup != null) #multicastGroup: multicastGroup,
       if (destination != $none) #destination: destination,
+      if (cbzDestination != $none) #cbzDestination: cbzDestination,
       if (saveToGallery != null) #saveToGallery: saveToGallery,
       if (saveToHistory != null) #saveToHistory: saveToHistory,
       if (quickSave != null) #quickSave: quickSave,
@@ -470,6 +480,7 @@ class _SettingsStateCopyWithImpl<$R, $Out>
     networkBlacklist: data.get(#networkBlacklist, or: $value.networkBlacklist),
     multicastGroup: data.get(#multicastGroup, or: $value.multicastGroup),
     destination: data.get(#destination, or: $value.destination),
+    cbzDestination: data.get(#cbzDestination, or: $value.cbzDestination),
     saveToGallery: data.get(#saveToGallery, or: $value.saveToGallery),
     saveToHistory: data.get(#saveToHistory, or: $value.saveToHistory),
     quickSave: data.get(#quickSave, or: $value.quickSave),
